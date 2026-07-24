@@ -22,9 +22,10 @@
 
 #define LOG_TAG "InvadersNative"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
+#define LOGW(...) __android_log_print(ANDROID_LOG_WARN, LOG_TAG, __VA_ARGS__)
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
 
-// ===== Google Play Games JNI globals =====
+// ===== Android activity JNI globals =====
 static JavaVM* g_javaVM = nullptr;
 static jobject g_mainActivityObj = nullptr; // Global reference to MainActivity for callbacks
 
@@ -170,6 +171,7 @@ GameState gameState = GameState::MENU;
 // ===== GAME STATE =====
 static int playerScore = 0;
 static int playerLives = 3;
+static bool g_scoreSubmittedForRun = false;
 
 // ===== LEVEL SYSTEM =====
 int currentLevel = 1;
@@ -1538,6 +1540,7 @@ void resetGame() {
     currentLevel = 1;
     playerScore = 0;
     playerLives = 3;
+    g_scoreSubmittedForRun = false;
     levelComplete = false;
     levelTransitionTimer = 0.0f;
     playerPosition = glm::vec3(0.0f, -2.0f, 0.0f);
@@ -2970,12 +2973,20 @@ Java_com_antash_invaders_MainActivity_nativeOnDestroy(JNIEnv *env, jobject thiz)
     }
 }
 
-// ===== Google Play Games bridge =====
+// ===== Android leaderboard bridge =====
 // (duplicate JNI globals removed - definitions are at top)
 // static JavaVM* g_javaVM = nullptr;
 // static jobject g_mainActivityObj = nullptr; // Global ref to be able to call back
 
 static void submitScoreToLeaderboard(long score) {
+    // A terminal condition can be observed by both collision handling and the
+    // main update loop during the same frame. Only emit one score event per run.
+    if (g_scoreSubmittedForRun) {
+        LOGW("Ignoring duplicate terminal score submission: %ld", score);
+        return;
+    }
+    g_scoreSubmittedForRun = true;
+
     if (!g_javaVM || !g_mainActivityObj) return;
     JNIEnv* env = nullptr;
     if (g_javaVM->AttachCurrentThread(&env, nullptr) != JNI_OK) return;
@@ -3057,4 +3068,3 @@ static void forceRefreshGameState() {
         env->CallVoidMethod(g_mainActivityObj, method);
     }
 }
-

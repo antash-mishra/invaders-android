@@ -15,6 +15,25 @@ The finished system should:
 - Match the game's pixel-art, neon space aesthetic.
 - Work well on both phone and tablet layouts.
 
+## Execution Progress
+
+Updated July 25, 2026:
+
+- [x] Phase 0: repository initialized, baseline committed, and GitHub origin set.
+- [x] Phase 1: current startup, sign-in, score submission, phone, and tablet
+  behavior captured in the emulators.
+- [x] Phase 2: custom all-time/weekly leaderboard designed and reviewed with
+  realistic mock rankings on Pixel 8 and Pixel Tablet.
+- [x] Phase 3: game startup decoupled from Play Games and duplicate terminal
+  score submissions guarded.
+- [x] Phase 4: in-game leaderboard overlay, podium, ranking list, player card,
+  callsign editor, filters, and mock repository implemented.
+- [ ] Phase 5: Firebase backend and security controls.
+- [ ] Phase 6: production Android repository and cloud integration.
+- [ ] Phase 7: persistent offline submission queue and retry behavior.
+- [ ] Phase 8: full verification matrix.
+- [ ] Phase 9: deployment documentation and staged rollout.
+
 ## Current Implementation Findings
 
 ### Game startup is coupled to Play Games

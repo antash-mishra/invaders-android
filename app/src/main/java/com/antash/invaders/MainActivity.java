@@ -2,136 +2,144 @@ package com.antash.invaders;
 
 import androidx.appcompat.app.AppCompatActivity;
 
-import android.content.Intent;
-import android.os.Bundle;
-import android.content.res.AssetManager;
 import android.content.Context;
-import android.view.View;
-import android.view.WindowManager;
+import android.content.res.AssetManager;
 import android.os.Build;
+import android.os.Bundle;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowManager;
+import android.widget.FrameLayout;
+import android.widget.Toast;
 
-// Add Google Play Games
-import com.google.android.gms.games.PlayGamesSdk;
-
+/**
+ * Hosts the native OpenGL game and Android UI overlays.
+ *
+ * The game starts immediately and is deliberately independent from leaderboard
+ * authentication or network availability.
+ */
 public class MainActivity extends AppCompatActivity {
 
-    // Used to load the 'invaders' library on application startup.
     static {
         System.loadLibrary("invaders");
     }
 
-    private GameServicesManager gameServicesManager;
+    private FrameLayout gameRoot;
     private GLGameView glGameView;
+    private LeaderboardRepository leaderboardRepository;
+    private LeaderboardOverlayView leaderboardOverlay;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
-
-        // Enable immersive full-screen mode - hide status bar and navigation
         enableImmersiveMode();
 
-        // Initialize Play Games SDK first
-        PlayGamesSdk.initialize(this);
-        
-        // Initialize Play Games sign-in helper
-        gameServicesManager = new GameServicesManager(this);
-        
-        // Check sign-in status when the activity starts
-        gameServicesManager.checkSignInStatus();
+        gameRoot = findViewById(R.id.game_root);
+        leaderboardRepository = new MockLeaderboardRepository(this);
+
+        // Gameplay must never wait for sign-in or network state.
+        startGame();
+        attachLeaderboardOverlay();
     }
 
-    @Override
-    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        if (gameServicesManager != null) {
-            gameServicesManager.onActivityResult(requestCode, resultCode, data);
-        }
-    }
+    private void attachLeaderboardOverlay() {
+        leaderboardOverlay = new LeaderboardOverlayView(
+                this,
+                leaderboardRepository,
+                new LeaderboardOverlayView.Host() {
+                    @Override
+                    public void onCloseRequested() {
+                        hideLeaderboard();
+                    }
 
-    /**
-     * Get the current content view resource ID
-     */
-    public int getCurrentContentView() {
-        View currentView = findViewById(android.R.id.content);
-        if (currentView != null) {
-            // Check if we're showing the game view or placeholder layout
-            if (currentView instanceof GLGameView) {
-                return -1; // Game view is active
-            } else {
-                return R.layout.activity_main; // Placeholder layout
-            }
-        }
-        return R.layout.activity_main;
+                    @Override
+                    public void onOverlayNeedsImmersiveMode() {
+                        enableImmersiveMode();
+                    }
+                });
+
+        gameRoot.addView(
+                leaderboardOverlay,
+                new FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT));
     }
 
     /**
-     * JNI method called from C++ to submit score to Play Games
+     * JNI callback invoked after a run reaches a terminal state.
      */
     public void submitScoreJNI(long score) {
-        if (gameServicesManager != null) {
-            gameServicesManager.submitScore(score);
-        }
+        runOnUiThread(() ->
+                leaderboardRepository.submitScore(score, new LeaderboardRepository.SubmitCallback() {
+                    @Override
+                    public void onSubmitted(long acceptedBestScore) {
+                        if (leaderboardOverlay != null
+                                && leaderboardOverlay.isLeaderboardVisible()) {
+                            leaderboardOverlay.refresh();
+                        }
+                    }
+
+                    @Override
+                    public void onError(String message) {
+                        Toast.makeText(MainActivity.this, message, Toast.LENGTH_SHORT).show();
+                    }
+                }));
     }
 
     /**
-     * JNI method called from C++ to show leaderboard
+     * JNI callback invoked by the native menu and game-over leaderboard buttons.
      */
     public void showLeaderboardJNI() {
-        if (gameServicesManager != null) {
-            gameServicesManager.showLeaderboard();
-        }
+        runOnUiThread(() -> {
+            if (leaderboardOverlay != null) {
+                leaderboardOverlay.showLeaderboard();
+                enableImmersiveMode();
+            }
+        });
     }
-    
+
+    private void hideLeaderboard() {
+        if (leaderboardOverlay != null) {
+            leaderboardOverlay.hideLeaderboard();
+        }
+        enableImmersiveMode();
+    }
+
     /**
-     * JNI method called from C++ to refresh Google Play Games connection
-     * Can be called periodically during long gaming sessions
+     * Kept as a compatibility JNI endpoint while the backend connection is added.
      */
     public void refreshConnectionJNI() {
-        if (gameServicesManager != null) {
-            gameServicesManager.refreshConnection();
-        }
+        // The mock repository is local and needs no connection refresh.
     }
 
-    /**
-     * JNI method called from C++ to test leaderboard access
-     * Use this to validate leaderboard configuration
-     */
     public void testLeaderboardAccessJNI() {
-        if (gameServicesManager != null) {
-            gameServicesManager.validateLeaderboardAccess();
-        }
+        showLeaderboardJNI();
     }
 
-    /**
-     * JNI method called from C++ to test score submission
-     * Use this to validate score submission is working
-     */
     public void testScoreSubmissionJNI() {
-        if (gameServicesManager != null) {
-            gameServicesManager.testScoreSubmission();
-        }
+        submitScoreJNI(999);
     }
-    
-    /**
-     * JNI method called from C++ to force refresh game state
-     * Use this when there are issues with game view restoration
-     */
+
     public void forceRefreshGameStateJNI() {
-        if (gameServicesManager != null) {
-            gameServicesManager.forceRefreshGameState();
-        }
+        runOnUiThread(this::startGame);
     }
 
     /**
-     * Called by {@link GameServicesManager} once the Google Play Games sign-in succeeds.
-     * Replaces the current layout with an OpenGL surface backed by the native engine.
+     * Adds the OpenGL surface once and keeps it underneath Android overlays.
      */
     public void startGame() {
-        if (glGameView == null) {
-            glGameView = new GLGameView(this);
+        if (glGameView != null) {
+            return;
         }
-        setContentView(glGameView);
+
+        glGameView = new GLGameView(this);
+        gameRoot.addView(
+                glGameView,
+                0,
+                new FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT));
     }
 
     @Override
@@ -139,8 +147,8 @@ public class MainActivity extends AppCompatActivity {
         super.onPause();
         if (glGameView != null) {
             glGameView.onPause();
+            nativeOnPause();
         }
-        nativeOnPause();
     }
 
     @Override
@@ -148,70 +156,47 @@ public class MainActivity extends AppCompatActivity {
         super.onResume();
         if (glGameView != null) {
             glGameView.onResume();
+            nativeOnResume();
         }
-        nativeOnResume();
-        // Re-enable immersive mode when returning to the game
         enableImmersiveMode();
-        
-        // Always start sign-in flow when resuming the app
-        if (gameServicesManager != null) {
-            gameServicesManager.startSignInIntent();
-        }
     }
 
     @Override
     protected void onDestroy() {
+        leaderboardOverlay = null;
+        leaderboardRepository = null;
+        glGameView = null;
         super.onDestroy();
-        // Clean up GameServicesManager
-        if (gameServicesManager != null) {
-            gameServicesManager = null;
-        }
-        // Clean up GLGameView
-        if (glGameView != null) {
-            glGameView = null;
-        }
-        // Native cleanup is handled by nativeOnDestroy() which is called by GLSurfaceView
     }
 
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         if (hasFocus) {
-            // Re-enable immersive mode when window regains focus
             enableImmersiveMode();
         }
     }
 
-    /**
-     * Enables immersive full-screen mode to hide system UI (status bar, navigation bar)
-     * for a distraction-free gaming experience.
-     */
     private void enableImmersiveMode() {
         View decorView = getWindow().getDecorView();
-        
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
-            // Use immersive sticky mode for Android 4.4+
             decorView.setSystemUiVisibility(
-                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                | View.SYSTEM_UI_FLAG_FULLSCREEN
-            );
+                    View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                            | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                            | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                            | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                            | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                            | View.SYSTEM_UI_FLAG_FULLSCREEN);
         } else {
-            // Fallback for older Android versions
             decorView.setSystemUiVisibility(
-                View.SYSTEM_UI_FLAG_FULLSCREEN
-                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-            );
+                    View.SYSTEM_UI_FLAG_FULLSCREEN
+                            | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION);
         }
-        
-        // Also set window flags for extra compatibility
+
         getWindow().setFlags(
-            WindowManager.LayoutParams.FLAG_FULLSCREEN,
-            WindowManager.LayoutParams.FLAG_FULLSCREEN
-        );
+                WindowManager.LayoutParams.FLAG_FULLSCREEN,
+                WindowManager.LayoutParams.FLAG_FULLSCREEN);
     }
 
     /* ===================== JNI BRIDGE ===================== */
@@ -227,22 +212,18 @@ public class MainActivity extends AppCompatActivity {
     public native void nativeOnPause();
     public native void nativeOnResume();
 
-    /**
-     * A native method that is implemented by the 'invaders' native library,
-     * which is packaged with this application.
-     */
     public native String stringFromJNI();
 
-    /**
-     * JNI method invoked from native code to trigger a short vibration.
-     * @param durationMs duration in milliseconds
-     */
     public void vibrateJNI(int durationMs) {
-        android.os.Vibrator vib = (android.os.Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
-        if (vib == null) return;
+        android.os.Vibrator vib =
+                (android.os.Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
+        if (vib == null) {
+            return;
+        }
 
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-            vib.vibrate(android.os.VibrationEffect.createOneShot(durationMs,
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            vib.vibrate(android.os.VibrationEffect.createOneShot(
+                    durationMs,
                     android.os.VibrationEffect.DEFAULT_AMPLITUDE));
         } else {
             //noinspection deprecation
@@ -250,24 +231,20 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    /**
-     * Forcefully exit the app process. Call from native code after finish() to ensure clean state.
-     */
     public void forceExit() {
         finish();
         System.exit(0);
     }
 
-    // ---------------------------------------------------------------------
-    // Disable the system BACK gesture / button while the GL game view is
-    // on screen so accidental edge-swipes do not minimise the game.
-    // ---------------------------------------------------------------------
     @Override
     public void onBackPressed() {
-        // If the OpenGL game is active, swallow the back action.
+        if (leaderboardOverlay != null && leaderboardOverlay.isLeaderboardVisible()) {
+            hideLeaderboard();
+            return;
+        }
+
+        // Keep accidental back gestures from minimizing an active game.
         if (glGameView != null) {
-            // Optionally show an in-game pause menu instead. For now we simply
-            // ignore the back gesture to prevent unintended minimising.
             return;
         }
         super.onBackPressed();
