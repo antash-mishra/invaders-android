@@ -1,0 +1,11 @@
+# Project-wide Gradle settings.
+org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+android.useAndroidX=true
+android.nonTransitiveRClass=true
+
+# Copy this file to gradle.properties and replace these values locally.
+# Never commit release keystores or their credentials.
+RELEASE_STORE_FILE=/absolute/path/to/release-key.jks
+RELEASE_STORE_PASSWORD=change-me
+RELEASE_KEY_ALIAS=change-me
+RELEASE_KEY_PASSWORD=change-me
