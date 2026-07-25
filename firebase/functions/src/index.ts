@@ -18,7 +18,7 @@ import {
 import {
   DomainError,
   isoWeekId,
-  normalizeCallsign,
+  normalizePlayerName,
   shouldReplaceBest,
   validatePageSize,
   validatePeriod,
@@ -43,71 +43,51 @@ const CALLABLE_OPTIONS = {
 interface LeaderboardEntry {
   rank: number;
   uid: string;
-  callsign: string;
+  playerName: string;
   bestScore: number;
   highestLevel: number;
   updatedAt: number;
 }
 
-export const setCallsign = onCall(
+export const setPlayerName = onCall(
   CALLABLE_OPTIONS,
   async (request: CallableRequest<unknown>) => {
     const uid = requireUid(request);
     const data = asRecord(request.data);
-    const callsign = mapDomainError(() => normalizeCallsign(data.callsign));
-    const normalized = callsign.toLowerCase();
+    const playerName = mapDomainError(
+      () => normalizePlayerName(data.playerName),
+    );
 
     await db.runTransaction(async (transaction) => {
       const profileRef = db.collection("players").doc(uid);
-      const reservationRef = db.collection("callsigns").doc(normalized);
       const allTimeRef = db.collection("leaderboards_all_time").doc(uid);
       const weeklyRef = db.collection("leaderboards_weekly")
         .doc(isoWeekId(new Date()))
         .collection("entries")
         .doc(uid);
-      const [profile, reservation, allTime, weekly] = await Promise.all([
+      const [profile, allTime, weekly] = await Promise.all([
         transaction.get(profileRef),
-        transaction.get(reservationRef),
         transaction.get(allTimeRef),
         transaction.get(weeklyRef),
       ]);
 
-      if (reservation.exists && reservation.get("uid") !== uid) {
-        throw new HttpsError(
-          "already-exists",
-          "That callsign is already in use.",
-        );
-      }
-
-      const previousNormalized = profile.get("normalizedCallsign") as
-        string | undefined;
-      transaction.set(reservationRef, {
-        uid,
-        callsign,
-        updatedAt: FieldValue.serverTimestamp(),
-      });
       transaction.set(profileRef, {
-        callsign,
-        normalizedCallsign: normalized,
+        playerName,
         createdAt: profile.exists ?
           profile.get("createdAt") :
           FieldValue.serverTimestamp(),
         updatedAt: FieldValue.serverTimestamp(),
       }, {merge: true});
 
-      if (previousNormalized && previousNormalized !== normalized) {
-        transaction.delete(db.collection("callsigns").doc(previousNormalized));
-      }
-
       if (allTime.exists) {
-        transaction.update(allTimeRef, {callsign});
+        transaction.update(allTimeRef, {playerName});
       }
       if (weekly.exists) {
-        transaction.update(weeklyRef, {callsign});
+        transaction.update(weeklyRef, {playerName});
       }
     });
 
-    return {callsign};
+    return {playerName};
   },
 );
 
@@ -148,12 +128,12 @@ export const submitScore = onCall(
         transaction.get(rateRef),
       ]);
 
-      const callsign = profile.get("callsign") as string | undefined;
-      if (!callsign) {
+      const playerName = profile.get("playerName") as string | undefined;
+      if (!playerName) {
         throw new HttpsError(
           "failed-precondition",
-          "Choose a callsign before submitting a score.",
-          {reason: "CALLSIGN_REQUIRED"},
+          "Player identity must be connected before submitting a score.",
+          {reason: "PLAYER_NAME_REQUIRED"},
         );
       }
 
@@ -173,10 +153,10 @@ export const submitScore = onCall(
       );
 
       if (improvedAllTime) {
-        transaction.set(allTimeRef, entryWrite(uid, callsign, run));
+        transaction.set(allTimeRef, entryWrite(uid, playerName, run));
       }
       if (improvedWeekly) {
-        transaction.set(weeklyRef, entryWrite(uid, callsign, run));
+        transaction.set(weeklyRef, entryWrite(uid, playerName, run));
       }
 
       const acceptedBestScore = improvedAllTime ?
@@ -330,12 +310,12 @@ function leaderboardCollection(
 
 function entryWrite(
   uid: string,
-  callsign: string,
+  playerName: string,
   run: ReturnType<typeof validateScoreSubmission>,
 ): DocumentData {
   return {
     uid,
-    callsign,
+    playerName,
     bestScore: run.score,
     highestLevel: run.level,
     runId: run.runId,
@@ -378,7 +358,7 @@ function serializeEntry(data: DocumentData, rank: number): LeaderboardEntry {
   return {
     rank,
     uid: data.uid as string,
-    callsign: data.callsign as string,
+    playerName: data.playerName as string,
     bestScore: data.bestScore as number,
     highestLevel: data.highestLevel as number,
     updatedAt: updatedAt?.toMillis() ?? 0,

@@ -2,7 +2,6 @@ package com.antash.invaders;
 
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
-import android.app.AlertDialog;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -10,21 +9,17 @@ import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Shader;
 import android.graphics.Typeface;
-import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
-import android.text.InputFilter;
-import android.text.InputType;
+import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.animation.DecelerateInterpolator;
-import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import java.text.NumberFormat;
 import java.util.List;
@@ -37,12 +32,10 @@ final class LeaderboardOverlayView extends FrameLayout {
 
     interface Host {
         void onCloseRequested();
-        void onOverlayNeedsImmersiveMode();
     }
 
     private static final int INK = Color.rgb(5, 6, 22);
     private static final int PANEL = Color.rgb(13, 14, 43);
-    private static final int PANEL_SOFT = Color.rgb(24, 25, 62);
     private static final int CYAN = Color.rgb(29, 235, 237);
     private static final int CYAN_DIM = Color.rgb(12, 128, 151);
     private static final int ORANGE = Color.rgb(255, 116, 45);
@@ -87,6 +80,13 @@ final class LeaderboardOverlayView extends FrameLayout {
 
     boolean isLeaderboardVisible() {
         return getVisibility() == VISIBLE;
+    }
+
+    void onPlayerIdentityChanged() {
+        updatePilotLabel();
+        if (isLeaderboardVisible()) {
+            refresh();
+        }
     }
 
     void showLeaderboard() {
@@ -169,7 +169,6 @@ final class LeaderboardOverlayView extends FrameLayout {
         addView(panel, panelParams);
 
         panel.addView(buildTopBar());
-        panel.addView(buildPilotBar());
         panel.addView(buildTabs());
 
         View divider = new View(getContext());
@@ -194,11 +193,11 @@ final class LeaderboardOverlayView extends FrameLayout {
         LinearLayout titleColumn = new LinearLayout(getContext());
         titleColumn.setOrientation(LinearLayout.VERTICAL);
 
-        TextView eyebrow = text("INVADERS 1999  //  COMMAND NETWORK", 8, MAGENTA);
+        TextView eyebrow = text("INVADERS 1999  //  COMMAND NETWORK", 7, MAGENTA);
         eyebrow.setLetterSpacing(0.08f);
         titleColumn.addView(eyebrow);
 
-        TextView title = text("GALACTIC RANKINGS", 25, ORANGE);
+        TextView title = text("GALACTIC RANKINGS", 20, ORANGE);
         title.setLetterSpacing(0.025f);
         titleColumn.addView(title);
 
@@ -207,6 +206,22 @@ final class LeaderboardOverlayView extends FrameLayout {
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 1f));
 
+        pilotLabel = text("", 8, CYAN);
+        pilotLabel.setGravity(Gravity.CENTER);
+        pilotLabel.setSingleLine(true);
+        pilotLabel.setMaxWidth(dp(112));
+        pilotLabel.setEllipsize(TextUtils.TruncateAt.END);
+        pilotLabel.setContentDescription("Leaderboard player name");
+        pilotLabel.setPadding(dp(9), 0, dp(9), 0);
+        pilotLabel.setBackground(box(Color.rgb(7, 44, 59), CYAN_DIM, dp(1), dp(7)));
+        updatePilotLabel();
+        LinearLayout.LayoutParams pilotParams =
+                new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                        dp(36));
+        pilotParams.setMargins(0, 0, dp(6), 0);
+        bar.addView(pilotLabel, pilotParams);
+
         TextView close = text("×", 28, WHITE);
         close.setGravity(Gravity.CENTER);
         close.setContentDescription("Close leaderboard");
@@ -214,35 +229,6 @@ final class LeaderboardOverlayView extends FrameLayout {
         close.setOnClickListener(view -> host.onCloseRequested());
         bar.addView(close, new LinearLayout.LayoutParams(dp(42), dp(42)));
         return bar;
-    }
-
-    private View buildPilotBar() {
-        LinearLayout pilotBar = new LinearLayout(getContext());
-        pilotBar.setOrientation(LinearLayout.HORIZONTAL);
-        pilotBar.setGravity(Gravity.CENTER_VERTICAL);
-        pilotBar.setPadding(dp(10), dp(5), dp(8), dp(5));
-        pilotBar.setBackground(box(PANEL_SOFT, Color.rgb(75, 49, 112), dp(1), dp(7)));
-
-        pilotLabel = text("", 10, WHITE);
-        updatePilotLabel();
-        pilotBar.addView(pilotLabel, new LinearLayout.LayoutParams(
-                0,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                1f));
-
-        TextView edit = text("EDIT CALLSIGN", 8, CYAN);
-        edit.setGravity(Gravity.CENTER);
-        edit.setPadding(dp(9), dp(5), dp(9), dp(5));
-        edit.setBackground(box(Color.rgb(7, 44, 59), CYAN_DIM, dp(1), dp(5)));
-        edit.setOnClickListener(view -> showCallsignDialog());
-        pilotBar.addView(edit);
-
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT);
-        params.setMargins(0, dp(3), 0, dp(5));
-        pilotBar.setLayoutParams(params);
-        return pilotBar;
     }
 
     private View buildTabs() {
@@ -328,29 +314,51 @@ final class LeaderboardOverlayView extends FrameLayout {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
 
-        content.addView(buildPodium(snapshot.leaders));
-        content.addView(buildTableHeader());
+        boolean hasPodium = snapshot.leaders.size() >= 3;
+        boolean currentPlayerVisible = containsCurrentPlayer(snapshot.leaders);
 
-        ScrollView scroll = new ScrollView(getContext());
-        scroll.setFillViewport(true);
-        scroll.setVerticalScrollBarEnabled(false);
-
-        LinearLayout rows = new LinearLayout(getContext());
-        rows.setOrientation(LinearLayout.VERTICAL);
-        for (LeaderboardEntry entry : snapshot.leaders) {
-            rows.addView(buildRow(entry, false));
+        if (hasPodium) {
+            content.addView(buildPodium(snapshot.leaders));
+        } else if (snapshot.leaders.isEmpty()) {
+            TextView empty = text(
+                    "NO SCORES YET\nFINISH A RUN TO CLAIM FIRST PLACE",
+                    11,
+                    CYAN);
+            empty.setGravity(Gravity.CENTER);
+            empty.setPadding(0, dp(22), 0, dp(22));
+            content.addView(empty);
         }
-        scroll.addView(rows);
-        content.addView(scroll, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                0,
-                1f));
 
-        TextView marker = text("YOUR FLIGHT RECORD", 8, MAGENTA);
-        marker.setLetterSpacing(0.08f);
-        marker.setPadding(dp(5), dp(5), 0, dp(3));
-        content.addView(marker);
-        content.addView(buildRow(snapshot.currentPlayer, true));
+        int firstTableEntry = hasPodium ? 3 : 0;
+        if (snapshot.leaders.size() > firstTableEntry) {
+            content.addView(buildTableHeader());
+
+            ScrollView scroll = new ScrollView(getContext());
+            scroll.setFillViewport(true);
+            scroll.setVerticalScrollBarEnabled(false);
+
+            LinearLayout rows = new LinearLayout(getContext());
+            rows.setOrientation(LinearLayout.VERTICAL);
+            for (int index = firstTableEntry; index < snapshot.leaders.size(); index++) {
+                rows.addView(buildRow(snapshot.leaders.get(index), false));
+            }
+            scroll.addView(rows);
+            content.addView(scroll, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    0,
+                    1f));
+        } else {
+            View spacer = new View(getContext());
+            content.addView(spacer, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    0,
+                    1f));
+        }
+
+        if (snapshot.currentPlayer != null
+                && !currentPlayerVisible) {
+            content.addView(buildPlayerSummary(snapshot.currentPlayer));
+        }
 
         TextView status = text(
                 (snapshot.cached ? "● OFFLINE READY   " : "● LIVE   ") + snapshot.status,
@@ -360,6 +368,63 @@ final class LeaderboardOverlayView extends FrameLayout {
         status.setLetterSpacing(0.04f);
         status.setPadding(0, dp(5), 0, 0);
         content.addView(status);
+    }
+
+    private View buildPlayerSummary(LeaderboardEntry player) {
+        LinearLayout card = new LinearLayout(getContext());
+        card.setOrientation(LinearLayout.HORIZONTAL);
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        card.setPadding(dp(10), dp(7), dp(10), dp(7));
+        card.setBackground(box(
+                Color.rgb(13, 45, 60),
+                CYAN,
+                dp(1),
+                dp(7)));
+
+        LinearLayout identity = new LinearLayout(getContext());
+        identity.setOrientation(LinearLayout.VERTICAL);
+        TextView label = text("YOUR RANK", 7, MAGENTA);
+        label.setLetterSpacing(0.08f);
+        identity.addView(label);
+        identity.addView(text(player.playerName, 11, WHITE));
+        card.addView(identity, new LinearLayout.LayoutParams(
+                0,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                1f));
+
+        card.addView(summaryStat("#" + player.rank, "RANK", GOLD));
+        card.addView(summaryStat(scoreFormat.format(player.score), "SCORE", ORANGE));
+        card.addView(summaryStat(String.valueOf(player.level), "LEVEL", CYAN));
+
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(58));
+        params.setMargins(0, dp(4), 0, dp(6));
+        card.setLayoutParams(params);
+        return card;
+    }
+
+    private View summaryStat(String value, String label, int color) {
+        LinearLayout stat = new LinearLayout(getContext());
+        stat.setOrientation(LinearLayout.VERTICAL);
+        stat.setGravity(Gravity.CENTER);
+        TextView valueView = text(value, 11, color);
+        valueView.setGravity(Gravity.CENTER);
+        stat.addView(valueView);
+        TextView labelView = text(label, 6, MUTED);
+        labelView.setGravity(Gravity.CENTER);
+        stat.addView(labelView);
+        stat.setPadding(dp(7), 0, 0, 0);
+        return stat;
+    }
+
+    private static boolean containsCurrentPlayer(List<LeaderboardEntry> leaders) {
+        for (LeaderboardEntry entry : leaders) {
+            if (entry.currentPlayer) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private View buildPodium(List<LeaderboardEntry> leaders) {
@@ -414,10 +479,10 @@ final class LeaderboardOverlayView extends FrameLayout {
         rank.setGravity(Gravity.CENTER);
         cell.addView(rank);
 
-        TextView callsign = text(entry.callsign, entry.rank == 1 ? 10 : 9, WHITE);
-        callsign.setGravity(Gravity.CENTER);
-        callsign.setSingleLine(true);
-        cell.addView(callsign);
+        TextView playerName = text(entry.playerName, entry.rank == 1 ? 10 : 9, WHITE);
+        playerName.setGravity(Gravity.CENTER);
+        playerName.setSingleLine(true);
+        cell.addView(playerName);
 
         TextView score = text(scoreFormat.format(entry.score), 9, CYAN);
         score.setGravity(Gravity.CENTER);
@@ -440,29 +505,30 @@ final class LeaderboardOverlayView extends FrameLayout {
     }
 
     private View buildRow(LeaderboardEntry entry, boolean pinned) {
+        boolean highlighted = pinned || entry.currentPlayer;
         LinearLayout row = rowContainer();
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(dp(5), dp(4), dp(5), dp(4));
         row.setBackground(box(
-                pinned ? Color.rgb(13, 54, 68) : Color.rgb(19, 20, 50),
-                pinned ? CYAN : Color.rgb(45, 48, 82),
+                highlighted ? Color.rgb(13, 54, 68) : Color.rgb(19, 20, 50),
+                highlighted ? CYAN : Color.rgb(45, 48, 82),
                 dp(1),
                 dp(5)));
 
-        addCell(row, "#" + entry.rank, 0.62f, 9, pinned ? GOLD : CYAN, Gravity.START);
-        addCell(row, entry.callsign, 1.55f, 9, WHITE, Gravity.START);
+        addCell(row, "#" + entry.rank, 0.62f, 9, highlighted ? GOLD : CYAN, Gravity.START);
+        addCell(row, entry.playerName, 1.55f, 9, WHITE, Gravity.START);
         addCell(row, String.valueOf(entry.level), 0.58f, 9, MUTED, Gravity.CENTER);
         addCell(
                 row,
                 scoreFormat.format(entry.score),
                 1.12f,
                 9,
-                pinned ? GOLD : ORANGE,
+                highlighted ? GOLD : ORANGE,
                 Gravity.END);
 
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                pinned ? dp(42) : dp(37));
+                highlighted ? dp(42) : dp(37));
         params.setMargins(0, 0, 0, dp(3));
         row.setLayoutParams(params);
         return row;
@@ -490,95 +556,10 @@ final class LeaderboardOverlayView extends FrameLayout {
                 weight));
     }
 
-    private void showCallsignDialog() {
-        final EditText input = new EditText(getContext());
-        input.setSingleLine(true);
-        input.setText(repository.getCallsign());
-        input.setSelectAllOnFocus(true);
-        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
-        input.setFilters(new InputFilter[]{
-                new InputFilter.AllCaps(),
-                new InputFilter.LengthFilter(12)
-        });
-        input.setTextColor(WHITE);
-        input.setHintTextColor(MUTED);
-        input.setBackgroundTintList(android.content.res.ColorStateList.valueOf(CYAN));
-        input.setPadding(dp(9), dp(5), dp(9), dp(5));
-
-        LinearLayout dialogContent = new LinearLayout(getContext());
-        dialogContent.setOrientation(LinearLayout.VERTICAL);
-        dialogContent.setPadding(dp(14), dp(12), dp(14), dp(12));
-        dialogContent.setBackground(box(PANEL, CYAN, dp(1), dp(9)));
-
-        TextView title = text("PILOT CALLSIGN", 15, ORANGE);
-        title.setLetterSpacing(0.05f);
-        dialogContent.addView(title);
-
-        TextView guidance = text("3-12 LETTERS, NUMBERS, _ OR -", 8, MUTED);
-        guidance.setPadding(0, dp(3), 0, dp(8));
-        dialogContent.addView(guidance);
-
-        dialogContent.addView(input, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT));
-
-        LinearLayout actions = new LinearLayout(getContext());
-        actions.setOrientation(LinearLayout.HORIZONTAL);
-        actions.setGravity(Gravity.END);
-        actions.setPadding(0, dp(10), 0, 0);
-
-        TextView cancel = text("CANCEL", 9, MUTED);
-        cancel.setGravity(Gravity.CENTER);
-        cancel.setBackground(box(Color.rgb(25, 25, 57), Color.rgb(55, 60, 91), dp(1), dp(5)));
-
-        TextView save = text("SAVE CALLSIGN", 9, INK);
-        save.setGravity(Gravity.CENTER);
-        save.setBackground(box(CYAN, CYAN, dp(1), dp(5)));
-
-        actions.addView(cancel, new LinearLayout.LayoutParams(dp(82), dp(34)));
-        LinearLayout.LayoutParams saveParams = new LinearLayout.LayoutParams(dp(116), dp(34));
-        saveParams.setMargins(dp(6), 0, 0, 0);
-        actions.addView(save, saveParams);
-        dialogContent.addView(actions);
-
-        FrameLayout wrapper = new FrameLayout(getContext());
-        wrapper.setPadding(dp(8), dp(8), dp(8), dp(8));
-        wrapper.addView(dialogContent, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT));
-
-        AlertDialog dialog = new AlertDialog.Builder(getContext())
-                .setView(wrapper)
-                .create();
-
-        cancel.setOnClickListener(view -> dialog.dismiss());
-        save.setOnClickListener(view -> repository.updateCallsign(
-                input.getText().toString(),
-                new LeaderboardRepository.CallsignCallback() {
-                    @Override
-                    public void onSaved(String callsign) {
-                        updatePilotLabel();
-                        dialog.dismiss();
-                        refresh();
-                    }
-
-                    @Override
-                    public void onError(String message) {
-                        input.setError(message);
-                    }
-                }));
-        dialog.setOnShowListener(ignored -> {
-            if (dialog.getWindow() != null) {
-                dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            }
-        });
-        dialog.setOnDismissListener(ignored -> host.onOverlayNeedsImmersiveMode());
-        dialog.show();
-    }
-
     private void updatePilotLabel() {
         if (pilotLabel != null) {
-            pilotLabel.setText("PILOT  //  " + repository.getCallsign());
+            String playerName = repository.getPlayerName();
+            pilotLabel.setText(playerName.isEmpty() ? "GUEST PILOT" : playerName);
         }
     }
 

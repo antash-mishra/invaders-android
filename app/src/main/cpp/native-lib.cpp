@@ -172,6 +172,7 @@ GameState gameState = GameState::MENU;
 static int playerScore = 0;
 static int playerLives = 3;
 static bool g_scoreSubmittedForRun = false;
+static float g_runStartedAtSeconds = 0.0f;
 
 // ===== LEVEL SYSTEM =====
 int currentLevel = 1;
@@ -714,7 +715,7 @@ void updateEnemyBullets(float deltaTime) {
                     gameState = GameState::GAME_OVER;
                     std::cout << "Game Over! Final Score: " << playerScore << std::endl;
 
-                    // Submit final score to Google Play Games leaderboard
+                    // Submit the final run through the Android leaderboard service.
                     submitScoreToLeaderboard(playerScore);
                     initGameOverButtons();
                     updateBackgroundMusicForState();
@@ -1541,6 +1542,7 @@ void resetGame() {
     playerScore = 0;
     playerLives = 3;
     g_scoreSubmittedForRun = false;
+    g_runStartedAtSeconds = g_time;
     levelComplete = false;
     levelTransitionTimer = 0.0f;
     playerPosition = glm::vec3(0.0f, -2.0f, 0.0f);
@@ -2992,9 +2994,20 @@ static void submitScoreToLeaderboard(long score) {
     if (g_javaVM->AttachCurrentThread(&env, nullptr) != JNI_OK) return;
     jclass cls = env->GetObjectClass(g_mainActivityObj);
     if (!cls) return;
-    jmethodID method = env->GetMethodID(cls, "submitScoreJNI", "(J)V");
+    jmethodID method = env->GetMethodID(cls, "submitScoreJNI", "(JIJ)V");
     if (method) {
-        env->CallVoidMethod(g_mainActivityObj, method, (jlong)score);
+        int reportedLevel = maxLevel > 0
+                ? std::min(currentLevel, maxLevel)
+                : currentLevel;
+        long durationMs = std::max(
+                1000L,
+                (long)((g_time - g_runStartedAtSeconds) * 1000.0f));
+        env->CallVoidMethod(
+                g_mainActivityObj,
+                method,
+                (jlong)score,
+                (jint)reportedLevel,
+                (jlong)durationMs);
     }
 }
 

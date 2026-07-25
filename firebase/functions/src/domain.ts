@@ -1,11 +1,10 @@
-export const CALLSIGN_PATTERN = /^[A-Z0-9_-]{3,12}$/;
 export const RUN_ID_PATTERN = /^[A-Za-z0-9_-]{16,64}$/;
 export const MAX_SCORE = 1_000_000_000;
 export const MAX_LEVEL = 999;
 export const MAX_RUN_DURATION_MS = 24 * 60 * 60 * 1000;
 export const MAX_PAGE_SIZE = 50;
 
-const RESERVED_CALLSIGNS = new Set([
+const RESERVED_PLAYER_NAMES = new Set([
   "ADMIN",
   "DEVELOPER",
   "INVADERS",
@@ -15,7 +14,7 @@ const RESERVED_CALLSIGNS = new Set([
   "SYSTEM",
 ]);
 
-const PROHIBITED_CALLSIGN_FRAGMENTS = [
+const PROHIBITED_PLAYER_NAME_FRAGMENTS = [
   "BITCH",
   "FUCK",
   "NAZI",
@@ -40,31 +39,35 @@ export interface ValidScoreSubmission {
   appVersion: string;
 }
 
-export function normalizeCallsign(value: unknown): string {
+export function normalizePlayerName(value: unknown): string {
   if (typeof value !== "string") {
-    throw new DomainError("INVALID_CALLSIGN", "Callsign must be text.");
+    throw new DomainError("INVALID_PLAYER_NAME", "Player name must be text.");
   }
 
-  const callsign = value.trim().toUpperCase();
-  if (!CALLSIGN_PATTERN.test(callsign)) {
+  const playerName = value.trim().replace(/\s+/gu, " ");
+  const characterCount = Array.from(playerName).length;
+  if (characterCount < 3 || characterCount > 24 || /[\p{Cc}\p{Cf}]/u.test(playerName)) {
     throw new DomainError(
-      "INVALID_CALLSIGN",
-      "Use 3-12 letters, numbers, underscores, or hyphens.",
+      "INVALID_PLAYER_NAME",
+      "Player name must contain 3-24 visible characters.",
     );
   }
-  if (RESERVED_CALLSIGNS.has(callsign)) {
+  const comparableName = playerName.toLocaleUpperCase("en-US");
+  if (RESERVED_PLAYER_NAMES.has(comparableName)) {
     throw new DomainError(
-      "RESERVED_CALLSIGN",
-      "That callsign is reserved.",
+      "RESERVED_PLAYER_NAME",
+      "That player name is reserved.",
     );
   }
-  if (PROHIBITED_CALLSIGN_FRAGMENTS.some((word) => callsign.includes(word))) {
+  if (PROHIBITED_PLAYER_NAME_FRAGMENTS.some(
+    (word) => comparableName.includes(word),
+  )) {
     throw new DomainError(
-      "PROHIBITED_CALLSIGN",
-      "That callsign is not allowed.",
+      "PROHIBITED_PLAYER_NAME",
+      "That player name is not allowed.",
     );
   }
-  return callsign;
+  return playerName;
 }
 
 export function validateScoreSubmission(

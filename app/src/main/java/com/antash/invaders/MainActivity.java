@@ -28,6 +28,7 @@ public class MainActivity extends AppCompatActivity {
     private GLGameView glGameView;
     private LeaderboardRepository leaderboardRepository;
     private LeaderboardOverlayView leaderboardOverlay;
+    private PlayGamesPlayerIdentity playerIdentity;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -36,7 +37,8 @@ public class MainActivity extends AppCompatActivity {
         enableImmersiveMode();
 
         gameRoot = findViewById(R.id.game_root);
-        leaderboardRepository = new MockLeaderboardRepository(this);
+        leaderboardRepository = FirebaseBootstrap.createRepository(this);
+        playerIdentity = new PlayGamesPlayerIdentity(this);
 
         // Gameplay must never wait for sign-in or network state.
         startGame();
@@ -52,11 +54,6 @@ public class MainActivity extends AppCompatActivity {
                     public void onCloseRequested() {
                         hideLeaderboard();
                     }
-
-                    @Override
-                    public void onOverlayNeedsImmersiveMode() {
-                        enableImmersiveMode();
-                    }
                 });
 
         gameRoot.addView(
@@ -69,22 +66,29 @@ public class MainActivity extends AppCompatActivity {
     /**
      * JNI callback invoked after a run reaches a terminal state.
      */
-    public void submitScoreJNI(long score) {
+    public void submitScoreJNI(long score, int level, long durationMs) {
+        ScoreSubmission submission =
+                ScoreSubmission.finishedRun(score, level, durationMs);
         runOnUiThread(() ->
-                leaderboardRepository.submitScore(score, new LeaderboardRepository.SubmitCallback() {
-                    @Override
-                    public void onSubmitted(long acceptedBestScore) {
-                        if (leaderboardOverlay != null
-                                && leaderboardOverlay.isLeaderboardVisible()) {
-                            leaderboardOverlay.refresh();
-                        }
-                    }
+                leaderboardRepository.submitScore(
+                        submission,
+                        new LeaderboardRepository.SubmitCallback() {
+                            @Override
+                            public void onSubmitted(long acceptedBestScore) {
+                                if (leaderboardOverlay != null
+                                        && leaderboardOverlay.isLeaderboardVisible()) {
+                                    leaderboardOverlay.refresh();
+                                }
+                            }
 
-                    @Override
-                    public void onError(String message) {
-                        Toast.makeText(MainActivity.this, message, Toast.LENGTH_SHORT).show();
-                    }
-                }));
+                            @Override
+                            public void onError(String message) {
+                                Toast.makeText(
+                                        MainActivity.this,
+                                        message,
+                                        Toast.LENGTH_SHORT).show();
+                            }
+                        }));
     }
 
     /**
@@ -94,9 +98,28 @@ public class MainActivity extends AppCompatActivity {
         runOnUiThread(() -> {
             if (leaderboardOverlay != null) {
                 leaderboardOverlay.showLeaderboard();
+                playerIdentity.resolveWhenLeaderboardOpens(this::applyPlayerName);
                 enableImmersiveMode();
             }
         });
+    }
+
+    private void applyPlayerName(String playerName) {
+        leaderboardRepository.updatePlayerName(
+                playerName,
+                new LeaderboardRepository.PlayerNameCallback() {
+                    @Override
+                    public void onSaved(String ignored) {
+                        if (leaderboardOverlay != null) {
+                            leaderboardOverlay.onPlayerIdentityChanged();
+                        }
+                    }
+
+                    @Override
+                    public void onError(String message) {
+                        // The generated guest identity remains usable offline.
+                    }
+                });
     }
 
     private void hideLeaderboard() {
@@ -110,7 +133,7 @@ public class MainActivity extends AppCompatActivity {
      * Kept as a compatibility JNI endpoint while the backend connection is added.
      */
     public void refreshConnectionJNI() {
-        // The mock repository is local and needs no connection refresh.
+        // Repositories retry authentication/network work on their next operation.
     }
 
     public void testLeaderboardAccessJNI() {
@@ -118,7 +141,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     public void testScoreSubmissionJNI() {
-        submitScoreJNI(999);
+        submitScoreJNI(999, 2, 60_000L);
     }
 
     public void forceRefreshGameStateJNI() {
@@ -165,6 +188,7 @@ public class MainActivity extends AppCompatActivity {
     protected void onDestroy() {
         leaderboardOverlay = null;
         leaderboardRepository = null;
+        playerIdentity = null;
         glGameView = null;
         super.onDestroy();
     }

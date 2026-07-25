@@ -2,8 +2,8 @@
 
 This directory contains the trusted leaderboard service for:
 
-- anonymous Firebase Authentication identities;
-- unique player callsigns;
+- Firebase Authentication identities with non-blocking guest fallback;
+- Google Play Games display names with automatic guest pilot names;
 - idempotent score submissions;
 - all-time and ISO-week rankings;
 - server-owned Firestore writes;
@@ -17,14 +17,13 @@ source control.
 
 ```text
 players/{uid}
-callsigns/{normalizedCallsign}
 submitted_runs/{uid}/runs/{runId}
 rate_limits/{uid}
 leaderboards_all_time/{uid}
 leaderboards_weekly/{isoWeek}/entries/{uid}
 ```
 
-Direct client reads and writes are denied. Android calls `setCallsign`,
+Direct client reads and writes are denied. Android calls `setPlayerName`,
 `submitScore`, `getLeaderboard`, and `getPlayerRank`; Cloud Functions use the
 Admin SDK to access Firestore.
 
@@ -72,7 +71,10 @@ npx firebase-tools@15.24.0 emulators:exec \
    Integrity for release.
 7. Copy the generated `google-services.json` into `app/` locally.
 8. Copy `.firebaserc.example` to `.firebaserc` and replace the project ID.
-9. Deploy with:
+9. In Play Console, register package `com.antash.invaders`, its signing
+   fingerprints, and Play Games Services app ID `349463682343`; add development
+   accounts as Play Games testers.
+10. Deploy with:
 
 ```bash
 npx firebase-tools@15.24.0 deploy --only firestore,functions

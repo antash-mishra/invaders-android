@@ -2,14 +2,14 @@ package com.antash.invaders;
 
 final class LeaderboardEntry {
     final int rank;
-    final String callsign;
+    final String playerName;
     final int level;
     final long score;
     final boolean currentPlayer;
 
-    LeaderboardEntry(int rank, String callsign, int level, long score, boolean currentPlayer) {
+    LeaderboardEntry(int rank, String playerName, int level, long score, boolean currentPlayer) {
         this.rank = rank;
-        this.callsign = callsign;
+        this.playerName = playerName;
         this.level = level;
         this.score = score;
         this.currentPlayer = currentPlayer;

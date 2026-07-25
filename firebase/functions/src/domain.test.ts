@@ -4,23 +4,24 @@ import test from "node:test";
 import {
   DomainError,
   isoWeekId,
-  normalizeCallsign,
+  normalizePlayerName,
   shouldReplaceBest,
   validatePageSize,
   validatePeriod,
   validateScoreSubmission,
 } from "./domain.js";
 
-test("normalizes valid callsigns", () => {
-  assert.equal(normalizeCallsign("  nova-99 "), "NOVA-99");
-  assert.equal(normalizeCallsign("pixel_pilot"), "PIXEL_PILOT");
+test("normalizes valid player names", () => {
+  assert.equal(normalizePlayerName("  Nova  99 "), "Nova 99");
+  assert.equal(normalizePlayerName("Pixel_Pilot"), "Pixel_Pilot");
+  assert.equal(normalizePlayerName("宇宙 Pilot"), "宇宙 Pilot");
 });
 
-test("rejects malformed and reserved callsigns", () => {
-  assert.throws(() => normalizeCallsign("x"), DomainError);
-  assert.throws(() => normalizeCallsign("bad name"), DomainError);
-  assert.throws(() => normalizeCallsign("admin"), DomainError);
-  assert.throws(() => normalizeCallsign("shitpilot"), DomainError);
+test("rejects malformed and reserved player names", () => {
+  assert.throws(() => normalizePlayerName("x"), DomainError);
+  assert.throws(() => normalizePlayerName("admin"), DomainError);
+  assert.throws(() => normalizePlayerName("shitpilot"), DomainError);
+  assert.throws(() => normalizePlayerName("name\u0000"), DomainError);
 });
 
 test("accepts a complete valid score submission", () => {

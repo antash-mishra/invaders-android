@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">Invaders</string>
+    <!-- Existing Play Games Services project ID. Scores remain on Firebase. -->
+    <string name="gps_app_id" translatable="false">349463682343</string>
 </resources>

@@ -30,24 +30,26 @@ test("Firebase emulators enforce the complete leaderboard contract", async () =>
   assert.equal(unauthenticated.error?.status, "UNAUTHENTICATED");
 
   assert.deepEqual(
-    await callResult<{callsign: string}>(
-      "setCallsign",
-      {callsign: " nova-99 "},
+    await callResult<{playerName: string}>(
+      "setPlayerName",
+      {playerName: " Nova  99 "},
       pilotOne,
     ),
-    {callsign: "NOVA-99"},
+    {playerName: "Nova 99"},
   );
 
-  const duplicateCallsign = await callFunction<unknown>(
-    "setCallsign",
-    {callsign: "NOVA-99"},
-    pilotTwo,
+  assert.deepEqual(
+    await callResult<{playerName: string}>(
+      "setPlayerName",
+      {playerName: "Nova 99"},
+      pilotTwo,
+    ),
+    {playerName: "Nova 99"},
   );
-  assert.equal(duplicateCallsign.error?.status, "ALREADY_EXISTS");
 
   await callResult(
-    "setCallsign",
-    {callsign: "ASTRA-X"},
+    "setPlayerName",
+    {playerName: "Astra X"},
     pilotTwo,
   );
 
@@ -96,10 +98,10 @@ test("Firebase emulators enforce the complete leaderboard contract", async () =>
   );
   assert.equal(leaderboard.entries.length, 2);
   // Equal score and level are ordered by the earlier server timestamp.
-  assert.equal(leaderboard.entries[0]?.callsign, "NOVA-99");
+  assert.equal(leaderboard.entries[0]?.playerName, "Nova 99");
   assert.equal(leaderboard.entries[0]?.rank, 1);
   assert.equal(leaderboard.entries[1]?.rank, 1);
-  assert.equal(leaderboard.player?.callsign, "NOVA-99");
+  assert.equal(leaderboard.player?.playerName, "Nova 99");
   assert.equal(leaderboard.player?.rank, 1);
 
   const weekly = await callResult<LeaderboardResult>(
@@ -119,7 +121,7 @@ test("Firebase emulators enforce the complete leaderboard contract", async () =>
     pilotOne,
   );
   assert.equal(playerRank.rank, 1);
-  assert.equal(playerRank.entry.callsign, "NOVA-99");
+  assert.equal(playerRank.entry.playerName, "Nova 99");
 
   for (let runNumber = 3; runNumber <= 6; runNumber++) {
     await callResult<ScoreResult>(
@@ -152,7 +154,7 @@ test("Firebase emulators enforce the complete leaderboard contract", async () =>
       headers: {"content-type": "application/json"},
       body: JSON.stringify({
         fields: {
-          callsign: {stringValue: "HACKER"},
+          playerName: {stringValue: "HACKER"},
           bestScore: {integerValue: "999999999"},
         },
       }),
@@ -170,7 +172,7 @@ interface ScoreResult {
 
 interface LeaderboardEntryResult {
   rank: number;
-  callsign: string;
+  playerName: string;
   bestScore: number;
 }
 

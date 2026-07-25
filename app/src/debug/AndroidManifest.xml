@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Firebase emulators are served over HTTP on the host loopback. This
+         debug-only override is never merged into production builds. -->
+    <application android:usesCleartextTraffic="true" />
+</manifest>

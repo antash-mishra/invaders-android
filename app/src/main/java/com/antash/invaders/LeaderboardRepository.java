@@ -17,16 +17,16 @@ interface LeaderboardRepository {
         void onError(String message);
     }
 
-    interface CallsignCallback {
-        void onSaved(String callsign);
+    interface PlayerNameCallback {
+        void onSaved(String playerName);
         void onError(String message);
     }
 
     void load(Period period, LoadCallback callback);
 
-    void submitScore(long score, SubmitCallback callback);
+    void submitScore(ScoreSubmission submission, SubmitCallback callback);
 
-    String getCallsign();
+    String getPlayerName();
 
-    void updateCallsign(String callsign, CallsignCallback callback);
+    void updatePlayerName(String playerName, PlayerNameCallback callback);
 }

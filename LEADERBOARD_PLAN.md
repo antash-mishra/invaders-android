@@ -8,7 +8,8 @@ secure, visually integrated leaderboard for Invaders 1999.
 The finished system should:
 
 - Let the game start without requiring Google Play Games sign-in.
-- Give players a guest identity and customizable callsign.
+- Use the player's Google Play Games display name, with an automatic guest pilot
+  name when Play Games is unavailable.
 - Submit each completed run exactly once.
 - Display all-time and weekly rankings inside the game.
 - Continue behaving sensibly while offline.
@@ -27,11 +28,14 @@ Updated July 25, 2026:
 - [x] Phase 3: game startup decoupled from Play Games and duplicate terminal
   score submissions guarded.
 - [x] Phase 4: in-game leaderboard overlay, podium, ranking list, player card,
-  callsign editor, filters, and mock repository implemented.
-- [ ] Phase 5: Firebase backend and security controls.
-- [ ] Phase 6: production Android repository and cloud integration.
-- [ ] Phase 7: persistent offline submission queue and retry behavior.
-- [ ] Phase 8: full verification matrix.
+  filters, and mock repository implemented.
+- [x] Phase 5: Firebase backend and security controls implemented and verified
+  with the local emulator suite; cloud deployment remains.
+- [x] Phase 6: Android Firebase repository and Play Games display-name identity
+  integration implemented; production console configuration remains.
+- [x] Phase 7: persistent offline submission queue, cache, and retry behavior
+  implemented and verified locally.
+- [ ] Phase 8: full production verification matrix.
 - [ ] Phase 9: deployment documentation and staged rollout.
 
 ## Current Implementation Findings
@@ -149,12 +153,11 @@ While the overlay is visible:
 
 ### Identity
 
-Use Firebase Anonymous Authentication to create a stable guest identity without
-showing a sign-in prompt.
-
-The first leaderboard visit should ask the player to choose a callsign. Optional
-Google account linking can be added later for account recovery, but it must not
-gate game startup.
+Start immediately with Firebase Anonymous Authentication and an automatically
+generated guest pilot name. Initialize Play Games Services only when the player
+opens the leaderboard, then replace the guest label with
+`Player.getDisplayName()` after authentication. Players do not edit their public
+name inside the game.
 
 ### Backend
 
@@ -167,7 +170,7 @@ Use Firebase callable Cloud Functions and Firestore:
 
 Suggested callable operations:
 
-- `setCallsign`
+- `setPlayerName`
 - `startRun` if server-issued run tokens are adopted
 - `submitScore`
 - `getLeaderboard`
@@ -177,7 +180,7 @@ Suggested player entry fields:
 
 ```text
 uid
-callsign
+playerName
 bestScore
 highestLevel
 updatedAt
@@ -207,7 +210,7 @@ appVersion
 - Use server timestamps for ranking periods.
 - Make `runId` idempotent so retries cannot create duplicate submissions.
 - Accept only a player's improved best score for an all-time entry.
-- Filter prohibited, impersonating, and offensive callsigns.
+- Filter prohibited, impersonating, and offensive player names.
 - Deny direct client writes through Firestore security rules.
 
 Client-side scoring can never be completely cheat-proof. App attestation,
@@ -234,7 +237,7 @@ Working concept: **Galactic Command Rankings**
 ### Ranking row content
 
 - Rank number or medal.
-- Callsign.
+- Player name.
 - Highest level reached.
 - Best score.
 - Highlight for the local player.
@@ -257,8 +260,8 @@ support it correctly.
 - Offline cached leaderboard.
 - Network/server error with retry.
 - Pending score upload.
-- Callsign required.
-- Callsign validation error.
+- Play Games identity unavailable with guest-name fallback.
+- Player-name validation error.
 - Player not present in the visible top results.
 
 ## Implementation Phases
@@ -304,13 +307,13 @@ Completion criteria:
 
 ### Phase 2: Define leaderboard UX with mock data
 
-1. Create realistic ranking fixtures, including long callsigns and tied scores.
+1. Create realistic ranking fixtures, including long player names and tied scores.
 2. Define phone and tablet layouts.
 3. Specify:
    - top-three presentation;
    - row styling;
    - `YOUR RANK` behavior;
-   - callsign entry;
+   - Play Games and guest identity states;
    - filter controls;
    - loading, offline, empty, pending, and error states.
 4. Review the design in the emulator before connecting a backend.
@@ -359,7 +362,7 @@ Completion criteria:
    - rankings list;
    - filters;
    - local-player highlight;
-   - callsign form;
+   - compact current-player identity;
    - close/back behavior;
    - all required data states.
 5. Add mock repository support so design work remains independent of cloud
@@ -380,7 +383,7 @@ Completion criteria:
 4. Create Firestore collections and indexes.
 5. Implement callable functions.
 6. Implement Firestore rules that prevent direct score writes.
-7. Add score validation, rate limits, callsign filtering, and idempotency.
+7. Add score validation, rate limits, player-name filtering, and idempotency.
 8. Configure App Check:
    - debug provider for emulator/development;
    - Play Integrity for production.
@@ -396,7 +399,7 @@ Completion criteria:
 
 1. Implement the production `LeaderboardRepository`.
 2. Authenticate a guest in the background without delaying game startup.
-3. Connect callsign creation and updates.
+3. Connect automatic Play Games display-name synchronization.
 4. Connect all-time and weekly ranking queries.
 5. Connect score submission from the single terminal JNI event.
 6. Show server success, rejection, pending, and error states appropriately.
@@ -436,7 +439,7 @@ Run the following checks:
 - Duplicate `runId`.
 - Invalid and implausible score rejection.
 - Offline submission and later retry.
-- Callsign validation.
+- Player-name validation.
 - Ranking ties.
 - Weekly rollover.
 - Loading, empty, cached, pending, and error states.
@@ -482,7 +485,8 @@ Completion criteria:
 The project is complete when:
 
 - The game always starts without Play Games.
-- Players can choose a callsign without mandatory account registration.
+- Players receive their Play Games display name or an automatic guest name
+  without typing an identity into the leaderboard.
 - A finished run produces exactly one idempotent score submission.
 - Score writes are controlled by the backend.
 - The custom all-time and weekly leaderboard is usable inside the game.

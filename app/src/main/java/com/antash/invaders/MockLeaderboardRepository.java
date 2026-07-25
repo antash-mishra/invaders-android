@@ -10,7 +10,6 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 
 /**
  * Local implementation used to build and validate the complete UI before cloud
@@ -20,7 +19,7 @@ import java.util.Locale;
 final class MockLeaderboardRepository implements LeaderboardRepository {
 
     private static final String PREFS = "custom_leaderboard";
-    private static final String KEY_CALLSIGN = "callsign";
+    private static final String KEY_PLAYER_NAME = "player_name";
     private static final String KEY_BEST_SCORE = "best_score";
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -36,35 +35,36 @@ final class MockLeaderboardRepository implements LeaderboardRepository {
     }
 
     @Override
-    public void submitScore(long score, SubmitCallback callback) {
-        if (score < 0L) {
+    public void submitScore(ScoreSubmission submission, SubmitCallback callback) {
+        if (submission.score < 0L) {
             callback.onError("INVALID SCORE");
             return;
         }
 
         long previousBest = preferences.getLong(KEY_BEST_SCORE, 2480L);
-        long acceptedBest = Math.max(previousBest, score);
+        long acceptedBest = Math.max(previousBest, submission.score);
         preferences.edit().putLong(KEY_BEST_SCORE, acceptedBest).apply();
         mainHandler.postDelayed(() -> callback.onSubmitted(acceptedBest), 180L);
     }
 
     @Override
-    public String getCallsign() {
-        return preferences.getString(KEY_CALLSIGN, "NOVA-99");
+    public String getPlayerName() {
+        return preferences.getString(KEY_PLAYER_NAME, "NOVA 99");
     }
 
     @Override
-    public void updateCallsign(String callsign, CallsignCallback callback) {
-        String normalized = callsign == null
+    public void updatePlayerName(String playerName, PlayerNameCallback callback) {
+        String normalized = playerName == null
                 ? ""
-                : callsign.trim().toUpperCase(Locale.US);
+                : playerName.trim().replaceAll("\\s+", " ");
 
-        if (!normalized.matches("[A-Z0-9_-]{3,12}")) {
-            callback.onError("USE 3-12 LETTERS, NUMBERS, _ OR -");
+        int characterCount = normalized.codePointCount(0, normalized.length());
+        if (characterCount < 3 || characterCount > 24) {
+            callback.onError("PLAYER NAME MUST USE 3-24 VISIBLE CHARACTERS");
             return;
         }
 
-        preferences.edit().putString(KEY_CALLSIGN, normalized).apply();
+        preferences.edit().putString(KEY_PLAYER_NAME, normalized).apply();
         callback.onSaved(normalized);
     }
 
@@ -76,7 +76,7 @@ final class MockLeaderboardRepository implements LeaderboardRepository {
         long bestScore = preferences.getLong(
                 KEY_BEST_SCORE,
                 period == Period.ALL_TIME ? 2480L : 1320L);
-        String callsign = getCallsign();
+        String playerName = getPlayerName();
 
         int rank = 1;
         for (LeaderboardEntry leader : leaders) {
@@ -93,7 +93,7 @@ final class MockLeaderboardRepository implements LeaderboardRepository {
 
         LeaderboardEntry current = new LeaderboardEntry(
                 rank,
-                callsign,
+                playerName,
                 period == Period.ALL_TIME ? 4 : 3,
                 bestScore,
                 true);
@@ -109,7 +109,7 @@ final class MockLeaderboardRepository implements LeaderboardRepository {
                 LeaderboardEntry entry = merged.get(i);
                 leaders.add(new LeaderboardEntry(
                         i + 1,
-                        entry.callsign,
+                        entry.playerName,
                         entry.level,
                         entry.score,
                         entry.currentPlayer));
