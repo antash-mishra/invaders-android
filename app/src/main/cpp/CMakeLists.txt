@@ -37,6 +37,12 @@ add_library(${CMAKE_PROJECT_NAME} SHARED
         shader.cpp
         audio_manager.cpp)
 
+# Google Play requires 16 KB ELF segment alignment for native libraries.
+# NDK r27 supports it through explicit linker options (r28+ enables it by default).
+target_link_options(${CMAKE_PROJECT_NAME} PRIVATE
+        "-Wl,-z,max-page-size=16384"
+        "-Wl,-z,common-page-size=16384")
+
 # Find the required OpenGL ES libraries
 find_library(GLES3_LIBRARY GLESv3)
 find_library(EGL_LIBRARY EGL)

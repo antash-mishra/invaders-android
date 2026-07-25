@@ -13,13 +13,13 @@ if (hasFirebaseConfig) {
 android {
     namespace 'com.antash.invaders'
     compileSdk 36
+    ndkVersion '27.1.12297006'
 
     defaultConfig {
         applicationId "com.antash.invaders"
         // Current Firebase App Check releases require Android 6.0 or newer.
         minSdk 23
-        //noinspection OldTargetApi
-        targetSdk 35
+        targetSdk 36
         versionCode 19
         versionName "1.1"
         buildConfigField "boolean", "FIREBASE_CONFIGURED", hasFirebaseConfig.toString()
