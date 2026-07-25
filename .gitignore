@@ -9,6 +9,14 @@
 *.keystore
 keystore.properties
 service-account*.json
+google-services.json
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+/firebase/functions/lib/
+/firebase/functions/node_modules/
+/firebase/.firebase/
+/.firebase/
 /.idea/caches
 /.idea/libraries
 /.idea/modules.xml

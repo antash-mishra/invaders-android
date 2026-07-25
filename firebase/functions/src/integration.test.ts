@@ -1,0 +1,224 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+const PROJECT_ID = "demo-invaders";
+const AUTH_URL =
+  "http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1";
+const FUNCTIONS_URL =
+  `http://127.0.0.1:5001/${PROJECT_ID}/asia-south1`;
+const FIRESTORE_URL =
+  `http://127.0.0.1:8080/v1/projects/${PROJECT_ID}` +
+  "/databases/(default)/documents";
+
+interface CallableResponse<T> {
+  result?: T;
+  error?: {
+    status: string;
+    message: string;
+    details?: Record<string, unknown>;
+  };
+}
+
+test("Firebase emulators enforce the complete leaderboard contract", async () => {
+  const pilotOne = await registerAnonymous();
+  const pilotTwo = await registerAnonymous();
+
+  const unauthenticated = await callFunction<unknown>(
+    "getLeaderboard",
+    {period: "all_time"},
+  );
+  assert.equal(unauthenticated.error?.status, "UNAUTHENTICATED");
+
+  assert.deepEqual(
+    await callResult<{callsign: string}>(
+      "setCallsign",
+      {callsign: " nova-99 "},
+      pilotOne,
+    ),
+    {callsign: "NOVA-99"},
+  );
+
+  const duplicateCallsign = await callFunction<unknown>(
+    "setCallsign",
+    {callsign: "NOVA-99"},
+    pilotTwo,
+  );
+  assert.equal(duplicateCallsign.error?.status, "ALREADY_EXISTS");
+
+  await callResult(
+    "setCallsign",
+    {callsign: "ASTRA-X"},
+    pilotTwo,
+  );
+
+  const run = {
+    runId: "run-one-000000000001",
+    score: 98_240,
+    level: 10,
+    durationMs: 442_000,
+    appVersion: "1.0-test",
+  };
+  const accepted = await callResult<ScoreResult>(
+    "submitScore",
+    run,
+    pilotOne,
+  );
+  assert.equal(accepted.duplicate, false);
+  assert.equal(accepted.improved, true);
+  assert.equal(accepted.acceptedBestScore, 98_240);
+
+  const duplicate = await callResult<ScoreResult>(
+    "submitScore",
+    run,
+    pilotOne,
+  );
+  assert.equal(duplicate.duplicate, true);
+  assert.equal(duplicate.acceptedBestScore, 98_240);
+
+  const lowerScore = await callResult<ScoreResult>(
+    "submitScore",
+    {
+      ...run,
+      runId: "run-one-000000000002",
+      score: 1_000,
+      level: 2,
+    },
+    pilotOne,
+  );
+  assert.equal(lowerScore.improved, false);
+  assert.equal(lowerScore.acceptedBestScore, 98_240);
+
+  await callResult<ScoreResult>("submitScore", run, pilotTwo);
+  const leaderboard = await callResult<LeaderboardResult>(
+    "getLeaderboard",
+    {period: "all_time", limit: 10},
+    pilotOne,
+  );
+  assert.equal(leaderboard.entries.length, 2);
+  // Equal score and level are ordered by the earlier server timestamp.
+  assert.equal(leaderboard.entries[0]?.callsign, "NOVA-99");
+  assert.equal(leaderboard.entries[0]?.rank, 1);
+  assert.equal(leaderboard.entries[1]?.rank, 1);
+  assert.equal(leaderboard.player?.callsign, "NOVA-99");
+  assert.equal(leaderboard.player?.rank, 1);
+
+  const weekly = await callResult<LeaderboardResult>(
+    "getLeaderboard",
+    {period: "this_week"},
+    pilotOne,
+  );
+  assert.match(weekly.weekId ?? "", /^\d{4}-W\d{2}$/);
+  assert.equal(weekly.player?.bestScore, 98_240);
+
+  const playerRank = await callResult<{
+    rank: number;
+    entry: LeaderboardEntryResult;
+  }>(
+    "getPlayerRank",
+    {period: "all_time"},
+    pilotOne,
+  );
+  assert.equal(playerRank.rank, 1);
+  assert.equal(playerRank.entry.callsign, "NOVA-99");
+
+  for (let runNumber = 3; runNumber <= 6; runNumber++) {
+    await callResult<ScoreResult>(
+      "submitScore",
+      {
+        ...run,
+        runId: `run-one-00000000000${runNumber}`,
+        score: runNumber * 10,
+        level: 1,
+      },
+      pilotOne,
+    );
+  }
+  const rateLimited = await callFunction<ScoreResult>(
+    "submitScore",
+    {
+      ...run,
+      runId: "run-one-000000000007",
+      score: 70,
+      level: 1,
+    },
+    pilotOne,
+  );
+  assert.equal(rateLimited.error?.status, "RESOURCE_EXHAUSTED");
+
+  const directWrite = await fetch(
+    `${FIRESTORE_URL}/leaderboards_all_time/hacker`,
+    {
+      method: "PATCH",
+      headers: {"content-type": "application/json"},
+      body: JSON.stringify({
+        fields: {
+          callsign: {stringValue: "HACKER"},
+          bestScore: {integerValue: "999999999"},
+        },
+      }),
+    },
+  );
+  assert.equal(directWrite.status, 403);
+});
+
+interface ScoreResult {
+  duplicate: boolean;
+  acceptedBestScore: number;
+  improved: boolean;
+  weekId: string;
+}
+
+interface LeaderboardEntryResult {
+  rank: number;
+  callsign: string;
+  bestScore: number;
+}
+
+interface LeaderboardResult {
+  weekId: string | null;
+  entries: LeaderboardEntryResult[];
+  player: LeaderboardEntryResult | null;
+}
+
+async function registerAnonymous(): Promise<string> {
+  const response = await fetch(`${AUTH_URL}/accounts:signUp?key=fake-key`, {
+    method: "POST",
+    headers: {"content-type": "application/json"},
+    body: JSON.stringify({returnSecureToken: true}),
+  });
+  const body = await response.json() as {idToken?: string; error?: unknown};
+  assert.equal(response.ok, true, JSON.stringify(body));
+  assert.ok(body.idToken);
+  return body.idToken;
+}
+
+async function callResult<T>(
+  name: string,
+  data: Record<string, unknown>,
+  token: string,
+): Promise<T> {
+  const response = await callFunction<T>(name, data, token);
+  assert.equal(response.error, undefined, JSON.stringify(response.error));
+  assert.notEqual(response.result, undefined);
+  return response.result as T;
+}
+
+async function callFunction<T>(
+  name: string,
+  data: Record<string, unknown>,
+  token?: string,
+): Promise<CallableResponse<T>> {
+  const headers: Record<string, string> = {
+    "content-type": "application/json",
+  };
+  if (token) {
+    headers.authorization = `Bearer ${token}`;
+  }
+
+  const response = await fetch(`${FUNCTIONS_URL}/${name}`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({data}),
+  });
+  return await response.json() as CallableResponse<T>;
+}

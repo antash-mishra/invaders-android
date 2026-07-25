@@ -1,0 +1,26 @@
+{
+  "name": "invaders-leaderboard-functions",
+  "private": true,
+  "main": "lib/index.js",
+  "engines": {
+    "node": "22"
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "npm run build && node --test lib/domain.test.js",
+    "test:integration": "node --test lib/integration.test.js",
+    "lint": "tsc --noEmit"
+  },
+  "dependencies": {
+    "firebase-admin": "14.2.0",
+    "firebase-functions": "7.3.0"
+  },
+  "overrides": {
+    "brace-expansion": "5.0.8",
+    "uuid": "11.1.1"
+  },
+  "devDependencies": {
+    "@types/node": "24.1.0",
+    "typescript": "7.0.2"
+  }
+}
