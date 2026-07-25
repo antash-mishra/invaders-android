@@ -425,7 +425,7 @@ final class LeaderboardOverlayView extends FrameLayout {
         TextView label = text("YOUR RANK", 7, MAGENTA);
         label.setLetterSpacing(0.08f);
         identity.addView(label);
-        identity.addView(text(player.playerName, 11, WHITE));
+        identity.addView(buildPlayerIdentity(player, 11, Gravity.START));
         card.addView(identity, new LinearLayout.LayoutParams(
                 0,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -518,10 +518,10 @@ final class LeaderboardOverlayView extends FrameLayout {
         rank.setGravity(Gravity.CENTER);
         cell.addView(rank);
 
-        TextView playerName = text(entry.playerName, entry.rank == 1 ? 10 : 9, WHITE);
-        playerName.setGravity(Gravity.CENTER);
-        playerName.setSingleLine(true);
-        cell.addView(playerName);
+        cell.addView(buildPlayerIdentity(
+                entry,
+                entry.rank == 1 ? 10 : 9,
+                Gravity.CENTER));
 
         TextView score = text(scoreFormat.format(entry.score), 9, CYAN);
         score.setGravity(Gravity.CENTER);
@@ -555,7 +555,7 @@ final class LeaderboardOverlayView extends FrameLayout {
                 dp(5)));
 
         addCell(row, "#" + entry.rank, 0.62f, 9, highlighted ? GOLD : CYAN, Gravity.START);
-        addCell(row, entry.playerName, 1.55f, 9, WHITE, Gravity.START);
+        addPlayerCell(row, entry, 1.55f);
         addCell(row, String.valueOf(entry.level), 0.58f, 9, MUTED, Gravity.CENTER);
         addCell(
                 row,
@@ -571,6 +571,57 @@ final class LeaderboardOverlayView extends FrameLayout {
         params.setMargins(0, 0, 0, dp(3));
         row.setLayoutParams(params);
         return row;
+    }
+
+    private void addPlayerCell(
+            LinearLayout row,
+            LeaderboardEntry entry,
+            float weight) {
+        View identity = buildPlayerIdentity(entry, 9, Gravity.START);
+        row.addView(identity, new LinearLayout.LayoutParams(
+                0,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                weight));
+    }
+
+    private View buildPlayerIdentity(
+            LeaderboardEntry entry,
+            int textSize,
+            int gravity) {
+        LinearLayout identity = new LinearLayout(getContext());
+        identity.setOrientation(LinearLayout.HORIZONTAL);
+        identity.setGravity(Gravity.CENTER_VERTICAL | gravity);
+
+        TextView playerName = text(entry.playerName, textSize, WHITE);
+        playerName.setGravity(Gravity.CENTER_VERTICAL | gravity);
+        playerName.setSingleLine(true);
+        playerName.setEllipsize(TextUtils.TruncateAt.END);
+
+        if (!entry.currentPlayer) {
+            identity.addView(playerName, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT));
+            return identity;
+        }
+
+        identity.addView(playerName, new LinearLayout.LayoutParams(
+                0,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                1f));
+
+        TextView badge = text("YOU", 6, INK);
+        badge.setGravity(Gravity.CENTER);
+        badge.setSingleLine(true);
+        badge.setPadding(dp(4), dp(1), dp(4), dp(1));
+        badge.setBackground(box(CYAN, CYAN, 0, dp(3)));
+        badge.setContentDescription("Current player");
+
+        LinearLayout.LayoutParams badgeParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                dp(16));
+        badgeParams.setMargins(dp(4), 0, 0, 0);
+        identity.addView(badge, badgeParams);
+        return identity;
     }
 
     private LinearLayout rowContainer() {
