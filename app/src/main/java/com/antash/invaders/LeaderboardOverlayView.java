@@ -398,15 +398,6 @@ final class LeaderboardOverlayView extends FrameLayout {
                 && !currentPlayerVisible) {
             content.addView(buildPlayerSummary(snapshot.currentPlayer));
         }
-
-        TextView status = text(
-                (snapshot.cached ? "● OFFLINE READY   " : "● LIVE   ") + snapshot.status,
-                7,
-                snapshot.cached ? GOLD : CYAN);
-        status.setGravity(Gravity.CENTER);
-        status.setLetterSpacing(0.04f);
-        status.setPadding(0, dp(5), 0, 0);
-        content.addView(status);
     }
 
     private View buildPlayerSummary(LeaderboardEntry player) {
