@@ -2,5 +2,13 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Firebase emulators are served over HTTP on the host loopback. This
          debug-only override is never merged into production builds. -->
-    <application android:usesCleartextTraffic="true" />
+    <application android:usesCleartextTraffic="true">
+        <receiver
+            android:name="com.antash.invaders.LeaderboardDebugReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.antash.invaders.debug.SET_LOCAL_SCORE" />
+            </intent-filter>
+        </receiver>
+    </application>
 </manifest>

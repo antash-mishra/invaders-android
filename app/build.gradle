@@ -56,10 +56,25 @@ android {
     }
 
     buildTypes {
+        // Uses the release certificate so Play Games credentials can be tested
+        // from Android Studio/ADB while keeping the APK debuggable.
+        deviceTest {
+            initWith debug
+            debuggable true
+            signingConfig signingConfigs.release
+            matchingFallbacks = ['debug']
+        }
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             signingConfig signingConfigs.release
+        }
+    }
+
+    sourceSets {
+        deviceTest {
+            java.srcDirs += ['src/debug/java']
+            manifest.srcFile 'src/debug/AndroidManifest.xml'
         }
     }
     
@@ -97,6 +112,7 @@ dependencies {
     implementation libs.firebase.auth
     implementation libs.firebase.functions
     debugImplementation libs.firebase.appcheck.debug
+    deviceTestImplementation libs.firebase.appcheck.debug
     releaseImplementation libs.firebase.appcheck.playintegrity
     
     testImplementation libs.junit

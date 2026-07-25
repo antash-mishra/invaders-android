@@ -37,7 +37,20 @@ In Play Console:
 
 The game starts without Play Games. Authentication is requested only when the
 leaderboard is opened. If authentication is unavailable or cancelled, the game
-uses a persistent generated name such as `PILOT-A1B2`.
+labels the local row `YOU` and hides the header identity. The real Play Games
+display name replaces it only after authentication succeeds.
+
+For certificate testing over ADB, build the debuggable variant signed with the
+local release certificate:
+
+```bash
+./gradlew assembleDeviceTest
+adb install app/build/outputs/apk/deviceTest/app-deviceTest.apk
+```
+
+Play Games status `10002 (DEVELOPER_ERROR)` means the package/app ID/signing
+credential combination is not accepted. Register the relevant SHA-1 below or
+install an internal-test build signed by Play App Signing.
 
 ## 3. Current signing fingerprints
 

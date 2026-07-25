@@ -3,6 +3,7 @@ package com.antash.invaders;
 import android.app.Activity;
 import android.util.Log;
 
+import com.google.android.gms.common.api.ApiException;
 import com.google.android.gms.games.PlayGames;
 import com.google.android.gms.games.PlayGamesSdk;
 
@@ -73,7 +74,16 @@ final class PlayGamesPlayerIdentity {
                             && task.getResult().isAuthenticated()) {
                         loadPlayer(callback);
                     } else {
-                        Log.i(TAG, "Player continued with the automatic guest identity");
+                        Exception error = task.getException();
+                        if (error instanceof ApiException) {
+                            Log.w(
+                                    TAG,
+                                    "Play Games sign-in failed with status "
+                                            + ((ApiException) error).getStatusCode(),
+                                    error);
+                        } else {
+                            Log.w(TAG, "Play Games sign-in failed", error);
+                        }
                     }
                 });
     }

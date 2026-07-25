@@ -10,11 +10,13 @@ import android.graphics.Paint;
 import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowInsets;
 import android.view.animation.DecelerateInterpolator;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -53,9 +55,12 @@ final class LeaderboardOverlayView extends FrameLayout {
     private final float uiScale;
 
     private FrameLayout contentFrame;
+    private FrameLayout.LayoutParams panelLayoutParams;
     private TextView allTimeTab;
     private TextView weeklyTab;
     private TextView pilotLabel;
+    private int safeTopInset;
+    private int safeBottomInset;
     private LeaderboardRepository.Period selectedPeriod =
             LeaderboardRepository.Period.ALL_TIME;
 
@@ -76,6 +81,10 @@ final class LeaderboardOverlayView extends FrameLayout {
         setFocusable(true);
         setBackgroundColor(INK);
         buildScreen();
+        setOnApplyWindowInsetsListener((view, insets) -> {
+            applySafeArea(insets);
+            return insets;
+        });
     }
 
     boolean isLeaderboardVisible() {
@@ -96,6 +105,7 @@ final class LeaderboardOverlayView extends FrameLayout {
         }
 
         setVisibility(VISIBLE);
+        requestApplyInsets();
         bringToFront();
         setAlpha(0f);
         setScaleX(0.985f);
@@ -153,7 +163,7 @@ final class LeaderboardOverlayView extends FrameLayout {
 
         LinearLayout panel = new LinearLayout(getContext());
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(dp(12), dp(10), dp(12), dp(10));
+        panel.setPadding(dp(10), dp(8), dp(10), dp(8));
         panel.setBackground(gradient(
                 new int[]{Color.rgb(18, 13, 48), PANEL, Color.rgb(8, 10, 31)},
                 GradientDrawable.Orientation.TOP_BOTTOM,
@@ -161,12 +171,12 @@ final class LeaderboardOverlayView extends FrameLayout {
                 CYAN_DIM,
                 dp(1)));
 
-        FrameLayout.LayoutParams panelParams = new FrameLayout.LayoutParams(
+        panelLayoutParams = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 Gravity.CENTER);
-        panelParams.setMargins(dp(10), dp(10), dp(10), dp(10));
-        addView(panel, panelParams);
+        panelLayoutParams.setMargins(dp(12), dp(18), dp(12), dp(18));
+        addView(panel, panelLayoutParams);
 
         panel.addView(buildTopBar());
         panel.addView(buildTabs());
@@ -184,6 +194,35 @@ final class LeaderboardOverlayView extends FrameLayout {
                 1f));
     }
 
+    private void applySafeArea(WindowInsets insets) {
+        if (panelLayoutParams == null) {
+            return;
+        }
+        int currentTopInset = insets.getSystemWindowInsetTop();
+        int currentBottomInset = Math.max(
+                insets.getSystemWindowInsetBottom(),
+                insets.getStableInsetBottom());
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+                && insets.getDisplayCutout() != null) {
+            currentTopInset = Math.max(
+                    currentTopInset,
+                    insets.getDisplayCutout().getSafeInsetTop());
+        }
+        // Some devices stop reporting cutout/navigation insets after immersive
+        // mode is restored. Retain the largest safe area observed this session.
+        safeTopInset = Math.max(safeTopInset, currentTopInset);
+        safeBottomInset = Math.max(safeBottomInset, currentBottomInset);
+
+        int topMargin = Math.max(dp(18), safeTopInset + dp(4));
+        int bottomMargin = Math.max(dp(18), safeBottomInset + dp(4));
+        if (panelLayoutParams.topMargin != topMargin
+                || panelLayoutParams.bottomMargin != bottomMargin) {
+            panelLayoutParams.topMargin = topMargin;
+            panelLayoutParams.bottomMargin = bottomMargin;
+            requestLayout();
+        }
+    }
+
     private View buildTopBar() {
         LinearLayout bar = new LinearLayout(getContext());
         bar.setOrientation(LinearLayout.HORIZONTAL);
@@ -193,11 +232,11 @@ final class LeaderboardOverlayView extends FrameLayout {
         LinearLayout titleColumn = new LinearLayout(getContext());
         titleColumn.setOrientation(LinearLayout.VERTICAL);
 
-        TextView eyebrow = text("INVADERS 1999  //  COMMAND NETWORK", 7, MAGENTA);
+        TextView eyebrow = text("INVADERS 1999  //  COMMAND NETWORK", 6, MAGENTA);
         eyebrow.setLetterSpacing(0.08f);
         titleColumn.addView(eyebrow);
 
-        TextView title = text("GALACTIC RANKINGS", 20, ORANGE);
+        TextView title = text("GALACTIC RANKINGS", 16, ORANGE);
         title.setLetterSpacing(0.025f);
         titleColumn.addView(title);
 
@@ -218,7 +257,7 @@ final class LeaderboardOverlayView extends FrameLayout {
         LinearLayout.LayoutParams pilotParams =
                 new LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.WRAP_CONTENT,
-                        dp(36));
+                        dp(34));
         pilotParams.setMargins(0, 0, dp(6), 0);
         bar.addView(pilotLabel, pilotParams);
 
@@ -227,7 +266,7 @@ final class LeaderboardOverlayView extends FrameLayout {
         close.setContentDescription("Close leaderboard");
         close.setBackground(box(Color.rgb(35, 21, 60), CYAN_DIM, dp(1), dp(8)));
         close.setOnClickListener(view -> host.onCloseRequested());
-        bar.addView(close, new LinearLayout.LayoutParams(dp(42), dp(42)));
+        bar.addView(close, new LinearLayout.LayoutParams(dp(38), dp(38)));
         return bar;
     }
 
@@ -241,11 +280,11 @@ final class LeaderboardOverlayView extends FrameLayout {
 
         tabs.addView(allTimeTab, new LinearLayout.LayoutParams(
                 0,
-                dp(34),
+                dp(32),
                 1f));
         LinearLayout.LayoutParams weeklyParams = new LinearLayout.LayoutParams(
                 0,
-                dp(34),
+                dp(32),
                 1f);
         weeklyParams.setMargins(dp(5), 0, 0, 0);
         tabs.addView(weeklyTab, weeklyParams);
@@ -559,7 +598,13 @@ final class LeaderboardOverlayView extends FrameLayout {
     private void updatePilotLabel() {
         if (pilotLabel != null) {
             String playerName = repository.getPlayerName();
-            pilotLabel.setText(playerName.isEmpty() ? "GUEST PILOT" : playerName);
+            boolean hasPublicIdentity = !playerName.isEmpty()
+                    && !"YOU".equals(playerName)
+                    && !playerName.startsWith("PILOT-");
+            pilotLabel.setVisibility(hasPublicIdentity ? VISIBLE : GONE);
+            if (hasPublicIdentity) {
+                pilotLabel.setText(playerName);
+            }
         }
     }
 
