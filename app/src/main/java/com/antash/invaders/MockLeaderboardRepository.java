@@ -63,6 +63,11 @@ final class MockLeaderboardRepository implements LeaderboardRepository {
     }
 
     @Override
+    public boolean hasStableIdentity() {
+        return false;
+    }
+
+    @Override
     public void updatePlayerName(String playerName, PlayerNameCallback callback) {
         String normalized = playerName == null
                 ? ""

@@ -1,0 +1,1405 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="An easy-to-understand story and gameplay expansion plan for Starship 1999.">
+  <title>Starship 1999 — Gameplay & Story Plan</title>
+  <style>
+    :root {
+      --space: #050817;
+      --space-soft: #0c1230;
+      --panel: rgba(16, 24, 58, 0.88);
+      --panel-strong: #111a3e;
+      --line: rgba(141, 226, 255, 0.22);
+      --cyan: #77e8ff;
+      --cyan-bright: #baf4ff;
+      --yellow: #ffd166;
+      --orange: #ff8c61;
+      --pink: #f28bff;
+      --green: #69e6a6;
+      --white: #f5f7ff;
+      --muted: #b8c2df;
+      --danger: #ff6b81;
+      --shadow: 0 24px 70px rgba(0, 0, 0, 0.35);
+      --radius: 22px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      color: var(--white);
+      background:
+        radial-gradient(circle at 15% 10%, rgba(72, 111, 255, 0.19), transparent 28rem),
+        radial-gradient(circle at 85% 24%, rgba(215, 73, 255, 0.12), transparent 24rem),
+        linear-gradient(180deg, #050817 0%, #090e24 44%, #040713 100%);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.65;
+    }
+
+    body::before {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      content: "";
+      pointer-events: none;
+      opacity: 0.6;
+      background-image:
+        radial-gradient(circle, rgba(255, 255, 255, 0.85) 0 1px, transparent 1.5px),
+        radial-gradient(circle, rgba(119, 232, 255, 0.6) 0 1px, transparent 1.5px);
+      background-position: 0 0, 35px 57px;
+      background-size: 110px 110px, 170px 170px;
+    }
+
+    a {
+      color: var(--cyan);
+    }
+
+    img {
+      display: block;
+      max-width: 100%;
+    }
+
+    .page-shell {
+      width: min(1160px, calc(100% - 32px));
+      margin: 0 auto;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      border-bottom: 1px solid var(--line);
+      background: rgba(5, 8, 23, 0.82);
+      backdrop-filter: blur(18px);
+    }
+
+    .topbar-inner {
+      display: flex;
+      min-height: 64px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+    }
+
+    .brand {
+      color: var(--white);
+      font-size: 0.92rem;
+      font-weight: 900;
+      letter-spacing: 0.15em;
+      text-decoration: none;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .brand span {
+      color: var(--yellow);
+    }
+
+    nav {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      overflow-x: auto;
+    }
+
+    nav a {
+      color: var(--muted);
+      font-size: 0.86rem;
+      font-weight: 700;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+
+    nav a:hover,
+    nav a:focus-visible {
+      color: var(--cyan);
+    }
+
+    .hero {
+      display: grid;
+      min-height: 660px;
+      align-items: center;
+      gap: 54px;
+      padding: 88px 0 72px;
+      grid-template-columns: 1.08fr 0.92fr;
+    }
+
+    .eyebrow {
+      margin: 0 0 14px;
+      color: var(--cyan);
+      font-size: 0.78rem;
+      font-weight: 900;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+    }
+
+    h1,
+    h2,
+    h3 {
+      margin-top: 0;
+      line-height: 1.12;
+    }
+
+    h1 {
+      max-width: 760px;
+      margin-bottom: 20px;
+      font-size: clamp(3.2rem, 8vw, 6.8rem);
+      letter-spacing: -0.065em;
+    }
+
+    h1 span {
+      display: block;
+      color: var(--yellow);
+      font-size: 0.31em;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+    }
+
+    h2 {
+      margin-bottom: 18px;
+      font-size: clamp(2rem, 5vw, 3.5rem);
+      letter-spacing: -0.045em;
+    }
+
+    h3 {
+      margin-bottom: 10px;
+      font-size: 1.2rem;
+    }
+
+    .hero-copy {
+      max-width: 680px;
+      margin: 0 0 30px;
+      color: var(--muted);
+      font-size: clamp(1rem, 2vw, 1.18rem);
+    }
+
+    .button-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .button {
+      display: inline-flex;
+      min-height: 48px;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid var(--cyan);
+      border-radius: 999px;
+      padding: 0 22px;
+      color: #06101e;
+      background: var(--cyan);
+      font-weight: 900;
+      text-decoration: none;
+    }
+
+    .button.secondary {
+      color: var(--white);
+      border-color: var(--line);
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    .hero-visual {
+      position: relative;
+      min-height: 470px;
+      border: 1px solid var(--line);
+      border-radius: 36px;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 50% 50%, rgba(84, 115, 255, 0.26), transparent 40%),
+        linear-gradient(150deg, rgba(11, 18, 47, 0.92), rgba(24, 10, 47, 0.82));
+      box-shadow: var(--shadow);
+    }
+
+    .planet {
+      position: absolute;
+      top: 34px;
+      right: -42px;
+      width: min(72%, 410px);
+      opacity: 0.88;
+      filter: drop-shadow(0 0 40px rgba(119, 232, 255, 0.22));
+    }
+
+    .ship {
+      position: absolute;
+      bottom: 56px;
+      left: 12%;
+      width: min(42%, 220px);
+      transform: rotate(7deg);
+      filter: drop-shadow(0 18px 18px rgba(0, 0, 0, 0.4)) drop-shadow(0 0 18px rgba(119, 232, 255, 0.4));
+    }
+
+    .transmission {
+      position: absolute;
+      right: 24px;
+      bottom: 24px;
+      max-width: 260px;
+      border: 1px solid rgba(119, 232, 255, 0.36);
+      border-radius: 14px;
+      padding: 16px;
+      color: var(--cyan-bright);
+      background: rgba(5, 8, 23, 0.83);
+      font-family: "Courier New", monospace;
+      font-size: 0.78rem;
+      letter-spacing: 0.05em;
+      box-shadow: 0 0 35px rgba(119, 232, 255, 0.12);
+    }
+
+    .transmission strong {
+      display: block;
+      margin-bottom: 6px;
+      color: var(--yellow);
+    }
+
+    .section {
+      padding: 82px 0;
+      scroll-margin-top: 76px;
+    }
+
+    .section-heading {
+      max-width: 800px;
+      margin-bottom: 34px;
+    }
+
+    .section-heading p:last-child {
+      margin-bottom: 0;
+      color: var(--muted);
+      font-size: 1.06rem;
+    }
+
+    .panel {
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 28px;
+      background: var(--panel);
+      box-shadow: var(--shadow);
+    }
+
+    .summary-grid,
+    .character-grid,
+    .system-grid,
+    .roadmap-grid {
+      display: grid;
+      gap: 18px;
+    }
+
+    .summary-grid {
+      grid-template-columns: repeat(3, 1fr);
+    }
+
+    .summary-card .number {
+      display: block;
+      margin-bottom: 10px;
+      color: var(--yellow);
+      font-size: 2.5rem;
+      font-weight: 950;
+      line-height: 1;
+    }
+
+    .summary-card p,
+    .character-card p,
+    .system-card p,
+    .roadmap-card p {
+      margin-bottom: 0;
+      color: var(--muted);
+    }
+
+    .story-pitch {
+      display: grid;
+      gap: 32px;
+      align-items: center;
+      grid-template-columns: 0.95fr 1.05fr;
+    }
+
+    .story-pitch blockquote {
+      margin: 0;
+      color: var(--white);
+      font-size: clamp(1.35rem, 3vw, 2.2rem);
+      font-weight: 800;
+      line-height: 1.35;
+    }
+
+    .story-pitch blockquote::before {
+      content: "“";
+      display: block;
+      height: 34px;
+      color: var(--yellow);
+      font-size: 4rem;
+      line-height: 0.9;
+    }
+
+    .plain-note {
+      border-left: 4px solid var(--green);
+      border-radius: 0 14px 14px 0;
+      padding: 16px 20px;
+      color: var(--muted);
+      background: rgba(105, 230, 166, 0.07);
+    }
+
+    .plain-note strong {
+      color: var(--green);
+    }
+
+    .character-grid {
+      margin-top: 18px;
+      grid-template-columns: repeat(3, 1fr);
+    }
+
+    .character-tag,
+    .difficulty,
+    .mission-type {
+      display: inline-flex;
+      align-items: center;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 5px 10px;
+      color: var(--cyan-bright);
+      background: rgba(119, 232, 255, 0.06);
+      font-size: 0.72rem;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .loop {
+      display: grid;
+      gap: 12px;
+      grid-template-columns: repeat(5, 1fr);
+    }
+
+    .loop-step {
+      position: relative;
+      min-height: 150px;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 20px;
+      background: linear-gradient(145deg, rgba(17, 26, 62, 0.96), rgba(8, 13, 34, 0.96));
+    }
+
+    .loop-step:not(:last-child)::after {
+      position: absolute;
+      top: 50%;
+      right: -11px;
+      z-index: 2;
+      width: 20px;
+      height: 20px;
+      border-top: 2px solid var(--yellow);
+      border-right: 2px solid var(--yellow);
+      content: "";
+      transform: translateY(-50%) rotate(45deg);
+    }
+
+    .loop-step b {
+      display: block;
+      margin-bottom: 8px;
+      color: var(--yellow);
+      font-size: 0.76rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .loop-step p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .mission-list {
+      display: grid;
+      gap: 18px;
+    }
+
+    .mission {
+      display: grid;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      overflow: hidden;
+      background: var(--panel);
+      grid-template-columns: 110px 1fr 0.9fr;
+    }
+
+    .mission-number {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--yellow);
+      background: linear-gradient(160deg, rgba(119, 232, 255, 0.08), rgba(242, 139, 255, 0.08));
+      font-size: 2.6rem;
+      font-weight: 950;
+    }
+
+    .mission-main,
+    .mission-gameplay {
+      padding: 24px;
+    }
+
+    .mission-main {
+      border-right: 1px solid var(--line);
+    }
+
+    .mission-main h3 {
+      margin: 10px 0 8px;
+      font-size: 1.36rem;
+    }
+
+    .mission-main p,
+    .mission-gameplay p {
+      margin: 0;
+      color: var(--muted);
+    }
+
+    .mission-gameplay strong {
+      display: block;
+      margin-bottom: 7px;
+      color: var(--green);
+      font-size: 0.78rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+
+    .dialogue {
+      position: relative;
+      max-width: 820px;
+      margin: 0 auto;
+      border: 1px solid rgba(119, 232, 255, 0.45);
+      border-radius: 18px;
+      padding: 30px;
+      overflow: hidden;
+      background:
+        linear-gradient(rgba(119, 232, 255, 0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(119, 232, 255, 0.025) 1px, transparent 1px),
+        rgba(5, 10, 30, 0.94);
+      background-size: 22px 22px;
+      box-shadow: 0 0 60px rgba(119, 232, 255, 0.09);
+      font-family: "Courier New", monospace;
+    }
+
+    .dialogue-line + .dialogue-line {
+      margin-top: 22px;
+    }
+
+    .speaker {
+      display: block;
+      margin-bottom: 4px;
+      color: var(--yellow);
+      font-size: 0.8rem;
+      font-weight: 900;
+      letter-spacing: 0.12em;
+    }
+
+    .dialogue-line p {
+      margin: 0;
+      color: var(--cyan-bright);
+      text-transform: uppercase;
+    }
+
+    .dialogue-help {
+      margin: 20px 0 0;
+      color: var(--muted);
+      font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+      font-size: 0.9rem;
+      text-align: center;
+    }
+
+    .system-grid {
+      grid-template-columns: repeat(3, 1fr);
+    }
+
+    .system-card {
+      min-height: 210px;
+    }
+
+    .system-icon {
+      display: grid;
+      width: 46px;
+      height: 46px;
+      margin-bottom: 18px;
+      place-items: center;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      color: var(--yellow);
+      background: rgba(255, 209, 102, 0.07);
+      font-size: 1.25rem;
+      font-weight: 950;
+    }
+
+    .enemy-table {
+      width: 100%;
+      border-collapse: collapse;
+      overflow: hidden;
+      border-radius: 16px;
+      background: rgba(10, 16, 42, 0.9);
+    }
+
+    .enemy-table th,
+    .enemy-table td {
+      border-bottom: 1px solid var(--line);
+      padding: 16px;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    .enemy-table th {
+      color: var(--cyan-bright);
+      background: rgba(119, 232, 255, 0.06);
+      font-size: 0.77rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+
+    .enemy-table td {
+      color: var(--muted);
+    }
+
+    .enemy-table td:first-child {
+      color: var(--white);
+      font-weight: 850;
+    }
+
+    .roadmap-grid {
+      grid-template-columns: repeat(3, 1fr);
+    }
+
+    .roadmap-card {
+      position: relative;
+      overflow: hidden;
+    }
+
+    .roadmap-card::before {
+      display: block;
+      width: 62px;
+      height: 5px;
+      margin-bottom: 20px;
+      border-radius: 999px;
+      content: "";
+      background: var(--cyan);
+    }
+
+    .roadmap-card:nth-child(2)::before {
+      background: var(--yellow);
+    }
+
+    .roadmap-card:nth-child(3)::before {
+      background: var(--pink);
+    }
+
+    .roadmap-card ol,
+    .checklist {
+      margin: 18px 0 0;
+      padding-left: 20px;
+      color: var(--muted);
+    }
+
+    .roadmap-card li + li,
+    .checklist li + li {
+      margin-top: 8px;
+    }
+
+    .recommendation {
+      display: grid;
+      gap: 26px;
+      align-items: center;
+      border-color: rgba(255, 209, 102, 0.38);
+      background:
+        radial-gradient(circle at 100% 0%, rgba(255, 209, 102, 0.13), transparent 22rem),
+        var(--panel-strong);
+      grid-template-columns: 1fr auto;
+    }
+
+    .recommendation h3 {
+      margin-bottom: 10px;
+      color: var(--yellow);
+      font-size: 1.55rem;
+    }
+
+    .recommendation p {
+      max-width: 800px;
+      margin: 0;
+      color: var(--muted);
+    }
+
+    .recommendation-mark {
+      display: grid;
+      width: 82px;
+      height: 82px;
+      place-items: center;
+      border: 1px solid rgba(255, 209, 102, 0.45);
+      border-radius: 50%;
+      color: var(--yellow);
+      background: rgba(255, 209, 102, 0.08);
+      font-size: 2rem;
+      font-weight: 950;
+    }
+
+    .glossary {
+      display: grid;
+      gap: 12px;
+      grid-template-columns: repeat(2, 1fr);
+    }
+
+    .glossary-item {
+      border-bottom: 1px solid var(--line);
+      padding: 16px 0;
+    }
+
+    .glossary-item strong {
+      display: block;
+      color: var(--cyan-bright);
+    }
+
+    .glossary-item span {
+      color: var(--muted);
+    }
+
+    footer {
+      margin-top: 30px;
+      border-top: 1px solid var(--line);
+      padding: 34px 0 48px;
+      color: var(--muted);
+      font-size: 0.9rem;
+      text-align: center;
+    }
+
+    @media (max-width: 900px) {
+      .hero,
+      .story-pitch {
+        grid-template-columns: 1fr;
+      }
+
+      .hero {
+        padding-top: 64px;
+      }
+
+      .summary-grid,
+      .character-grid,
+      .system-grid,
+      .roadmap-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .loop {
+        grid-template-columns: 1fr;
+      }
+
+      .loop-step {
+        min-height: auto;
+      }
+
+      .loop-step:not(:last-child)::after {
+        top: auto;
+        right: 50%;
+        bottom: -8px;
+        transform: translateX(50%) rotate(135deg);
+      }
+
+      .mission {
+        grid-template-columns: 80px 1fr;
+      }
+
+      .mission-gameplay {
+        border-top: 1px solid var(--line);
+        grid-column: 1 / -1;
+      }
+
+      .mission-main {
+        border-right: 0;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .page-shell {
+        width: min(100% - 22px, 1160px);
+      }
+
+      .topbar-inner {
+        display: block;
+        padding: 12px 0;
+      }
+
+      nav {
+        margin-top: 8px;
+      }
+
+      .hero {
+        min-height: auto;
+        gap: 36px;
+        padding: 52px 0;
+      }
+
+      .hero-visual {
+        min-height: 370px;
+      }
+
+      .section {
+        padding: 60px 0;
+      }
+
+      .panel,
+      .mission-main,
+      .mission-gameplay {
+        padding: 21px;
+      }
+
+      .summary-grid,
+      .character-grid,
+      .system-grid,
+      .roadmap-grid,
+      .glossary {
+        grid-template-columns: 1fr;
+      }
+
+      .mission {
+        grid-template-columns: 58px 1fr;
+      }
+
+      .mission-number {
+        font-size: 1.75rem;
+      }
+
+      .enemy-table {
+        display: block;
+        overflow-x: auto;
+      }
+
+      .recommendation {
+        grid-template-columns: 1fr;
+      }
+
+      .recommendation-mark {
+        display: none;
+      }
+    }
+
+    @media print {
+      :root {
+        --space: #ffffff;
+        --panel: #ffffff;
+        --panel-strong: #ffffff;
+        --white: #101426;
+        --muted: #3c4258;
+        --line: #cfd5e5;
+        --cyan: #006b84;
+        --cyan-bright: #00566b;
+        --yellow: #8a5700;
+        --green: #176b45;
+      }
+
+      body {
+        background: #ffffff;
+      }
+
+      body::before,
+      .topbar,
+      .button-row,
+      .hero-visual {
+        display: none;
+      }
+
+      .hero {
+        display: block;
+        min-height: 0;
+        padding: 30px 0;
+      }
+
+      .section {
+        padding: 32px 0;
+      }
+
+      .panel,
+      .mission,
+      .loop-step,
+      .dialogue {
+        break-inside: avoid;
+        box-shadow: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="page-shell topbar-inner">
+      <a class="brand" href="#top">Starship <span>1999</span></a>
+      <nav aria-label="Document sections">
+        <a href="#idea">The idea</a>
+        <a href="#campaign">10 missions</a>
+        <a href="#systems">Gameplay</a>
+        <a href="#roadmap">Build plan</a>
+        <a href="#glossary">Glossary</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="page-shell hero">
+      <div>
+        <p class="eyebrow">Gameplay &amp; story expansion document</p>
+        <h1>Starship 1999 <span>The Last Signal</span></h1>
+        <p class="hero-copy">
+          A simple plan for turning the current arcade shooter into a short story campaign
+          with different missions, memorable enemies, power-ups and real boss battles.
+        </p>
+        <div class="button-row">
+          <a class="button" href="#campaign">See the campaign</a>
+          <a class="button secondary" href="#roadmap">What should we build first?</a>
+        </div>
+      </div>
+
+      <div class="hero-visual" aria-label="Starship approaching a distant planet">
+        <img
+          class="planet"
+          src="app/src/main/assets/textures/planet_3.png"
+          alt="A distant planet">
+        <img
+          class="ship"
+          src="app/src/main/assets/textures/ship_6.png"
+          alt="The player's starship">
+        <div class="transmission">
+          <strong>INCOMING TRANSMISSION</strong>
+          SOURCE: LUNAR OUTPOST<br>
+          STATUS: SIGNAL LOST<br>
+          THREAT: UNKNOWN
+        </div>
+      </div>
+    </section>
+
+    <section class="page-shell section" aria-labelledby="current-title">
+      <div class="section-heading">
+        <p class="eyebrow">Where the game is now</p>
+        <h2 id="current-title">The foundation is good. The repetition is the problem.</h2>
+        <p>
+          The shooting, movement, enemies, scoring, lives and level progression already work.
+          But each level asks the player to do the same thing: destroy the same formation while
+          the enemies gradually become faster.
+        </p>
+      </div>
+
+      <div class="summary-grid">
+        <article class="panel summary-card">
+          <span class="number">10</span>
+          <h3>Current levels</h3>
+          <p>Difficulty changes, but the main objective and battle structure stay the same.</p>
+        </article>
+        <article class="panel summary-card">
+          <span class="number">1</span>
+          <h3>Current objective</h3>
+          <p>Destroy every enemy. There are no survival, rescue, defence or target missions yet.</p>
+        </article>
+        <article class="panel summary-card">
+          <span class="number">6+</span>
+          <h3>Reusable art sets</h3>
+          <p>The project already has unused ships, planets, items, energy and missile artwork.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="page-shell section" id="idea" aria-labelledby="idea-title">
+      <div class="section-heading">
+        <p class="eyebrow">The new direction</p>
+        <h2 id="idea-title">A retro space mystery told between battles</h2>
+      </div>
+
+      <div class="panel story-pitch">
+        <blockquote>
+          On New Year’s Eve, 1999, Earth receives a message from a colony fleet that
+          disappeared decades ago. Seconds later, Earth’s own defence network turns
+          against humanity.
+        </blockquote>
+        <div>
+          <p>
+            The player is the pilot of <strong>Starship 1999</strong>, the last interceptor
+            that is not connected to the corrupted network. The mission begins as a defence
+            of Earth, but becomes a journey across the solar system to recover pieces of a
+            command key and discover who is actually controlling the invasion.
+          </p>
+          <p>
+            Each mission reveals one small piece of the mystery. Near the end, the player
+            learns that a rogue defence AI caused the war after incorrectly deciding that
+            the returning human colony fleet was an alien threat.
+          </p>
+          <div class="plain-note">
+            <strong>In simple words:</strong> The player first thinks they are fighting aliens.
+            Later, they discover that both sides have been tricked by a dangerous AI.
+          </div>
+        </div>
+      </div>
+
+      <div class="character-grid">
+        <article class="panel character-card">
+          <span class="character-tag">Mission control</span>
+          <h3>Commander Vega</h3>
+          <p>Gives clear mission instructions and represents the people the player is trying to save.</p>
+        </article>
+        <article class="panel character-card">
+          <span class="character-tag">Ship AI</span>
+          <h3>ORBIT</h3>
+          <p>Helps the player, explains new mechanics and slowly uncovers the truth behind the attack.</p>
+        </article>
+        <article class="panel character-card">
+          <span class="character-tag">Unknown voice</span>
+          <h3>Captain Lyra</h3>
+          <p>An “enemy” commander who contacts the player and claims that her fleet is actually human.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="page-shell section" aria-labelledby="loop-title">
+      <div class="section-heading">
+        <p class="eyebrow">The player experience</p>
+        <h2 id="loop-title">The new gameplay loop</h2>
+        <p>
+          A gameplay loop is simply the set of actions the player repeats. The new loop adds
+          context, variety and rewards around the shooting that already works.
+        </p>
+      </div>
+
+      <div class="loop" aria-label="Gameplay loop">
+        <article class="loop-step">
+          <b>Step 1</b>
+          <h3>Briefing</h3>
+          <p>Read two or three short radio messages that explain what is happening.</p>
+        </article>
+        <article class="loop-step">
+          <b>Step 2</b>
+          <h3>Mission</h3>
+          <p>Fight, survive, rescue, defend or defeat a boss.</p>
+        </article>
+        <article class="loop-step">
+          <b>Step 3</b>
+          <h3>Reward</h3>
+          <p>Earn score, a star rating or a temporary ship upgrade.</p>
+        </article>
+        <article class="loop-step">
+          <b>Step 4</b>
+          <h3>Story reveal</h3>
+          <p>Receive a clue that moves the mystery forward.</p>
+        </article>
+        <article class="loop-step">
+          <b>Step 5</b>
+          <h3>Next destination</h3>
+          <p>Travel to another planet with a different visual style and mission.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="page-shell section" id="campaign" aria-labelledby="campaign-title">
+      <div class="section-heading">
+        <p class="eyebrow">Full campaign</p>
+        <h2 id="campaign-title">Ten missions with ten different reasons to fight</h2>
+        <p>
+          The campaign starts with familiar gameplay so new players can learn. New objectives
+          are then introduced one at a time.
+        </p>
+      </div>
+
+      <div class="mission-list">
+        <article class="mission">
+          <div class="mission-number">01</div>
+          <div class="mission-main">
+            <span class="mission-type">Destroy all</span>
+            <h3>Lunar Alarm</h3>
+            <p>A lunar base suddenly goes silent. The player is ordered to clear the attacking fleet.</p>
+          </div>
+          <div class="mission-gameplay">
+            <strong>What the player does</strong>
+            <p>Learn movement and shooting. Destroy one basic formation. This feels close to the current game.</p>
+          </div>
+        </article>
+
+        <article class="mission">
+          <div class="mission-number">02</div>
+          <div class="mission-main">
+            <span class="mission-type">Survive</span>
+            <h3>Evacuation Route</h3>
+            <p>Civilian ships need time to escape while the enemy closes in.</p>
+          </div>
+          <div class="mission-gameplay">
+            <strong>What the player does</strong>
+            <p>Stay alive for 60 seconds. Enemies keep arriving, so destroying every enemy is not required.</p>
+          </div>
+        </article>
+
+        <article class="mission">
+          <div class="mission-number">03</div>
+          <div class="mission-main">
+            <span class="mission-type">Priority targets</span>
+            <h3>Mercury Relay</h3>
+            <p>Three Sergeants are jamming communications between Earth and the outer colonies.</p>
+          </div>
+          <div class="mission-gameplay">
+            <strong>What the player does</strong>
+            <p>Find and destroy three clearly marked Sergeants before time runs out.</p>
+          </div>
+        </article>
+
+        <article class="mission">
+          <div class="mission-number">04</div>
+          <div class="mission-main">
+            <span class="mission-type">Hazard</span>
+            <h3>Debris Belt</h3>
+            <p>The remains of a destroyed convoy block the safest route to Mars.</p>
+          </div>
+          <div class="mission-gameplay">
+            <strong>What the player does</strong>
+            <p>Dodge falling debris while fighting smaller enemy groups. Survival matters more than score.</p>
+          </div>
+        </article>
+
+        <article class="mission">
+          <div class="mission-number">05</div>
+          <div class="mission-main">
+            <span class="mission-type">Miniboss</span>
+            <h3>Mars Blockade</h3>
+            <p>A large command ship carries the first part of the network’s command key.</p>
+          </div>
+          <div class="mission-gameplay">
+            <strong>What the player does</strong>
+            <p>Fight a boss with a health bar, shield phase, attack phase and exposed-core phase.</p>
+          </div>
+        </article>
+
+        <article class="mission">
+          <div class="mission-number">06</div>
+          <div class="mission-main">
+            <span class="mission-type">Rescue</span>
+            <h3>Silent Colony</h3>
+            <p>Escape pods are drifting near a damaged colony. ORBIT detects survivors inside.</p>
+          </div>
+          <div class="mission-gameplay">
+            <strong>What the player does</strong>
+            <p>Move into five escape pods to collect them while continuing to avoid enemy fire.</p>
+          </div>
+        </article>
+
+        <article class="mission">
+          <div class="mission-number">07</div>
+          <div class="mission-main">
+            <span class="mission-type">Mystery</span>
+            <h3>The False Signal</h3>
+            <p>ORBIT discovers that the “alien” ships are broadcasting old human identification codes.</p>
+          </div>
+          <div class="mission-gameplay">
+            <strong>What the player does</strong>
+            <p>Fight shielded enemies and ships that briefly disappear, forcing the player to change targets.</p>
+          </div>
+        </article>
+
+        <article class="mission">
+          <div class="mission-number">08</div>
+          <div class="mission-main">
+            <span class="mission-type">Defend</span>
+            <h3>Betrayal at Europa</h3>
+            <p>Earth command tries to destroy the evidence before it can be transmitted.</p>
+          </div>
+          <div class="mission-gameplay">
+            <strong>What the player does</strong>
+            <p>Protect a communications relay with its own health bar until the upload reaches 100%.</p>
+          </div>
+        </article>
+
+        <article class="mission">
+          <div class="mission-number">09</div>
+          <div class="mission-main">
+            <span class="mission-type">Wave assault</span>
+            <h3>Mothership Approach</h3>
+            <p>Captain Lyra opens a path to the rogue AI’s central command ship.</p>
+          </div>
+          <div class="mission-gameplay">
+            <strong>What the player does</strong>
+            <p>Complete three different waves without a full reset between them.</p>
+          </div>
+        </article>
+
+        <article class="mission">
+          <div class="mission-number">10</div>
+          <div class="mission-main">
+            <span class="mission-type">Final boss</span>
+            <h3>The Black Crown</h3>
+            <p>The player reaches the AI core and must decide how to end the war.</p>
+          </div>
+          <div class="mission-gameplay">
+            <strong>What the player does</strong>
+            <p>Destroy shield generators, survive a bullet storm and attack the exposed core. Then choose the ending.</p>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="page-shell section" aria-labelledby="dialogue-title">
+      <div class="section-heading">
+        <p class="eyebrow">Example story screen</p>
+        <h2 id="dialogue-title">Story should be short and easy to skip</h2>
+        <p>
+          The game does not need expensive animated cutscenes. A radio-style message before
+          and after important missions is enough.
+        </p>
+      </div>
+
+      <div class="dialogue">
+        <div class="dialogue-line">
+          <span class="speaker">COMMANDER VEGA</span>
+          <p>Lunar Outpost has gone silent. Clear a path for the evacuation ships.</p>
+        </div>
+        <div class="dialogue-line">
+          <span class="speaker">ORBIT</span>
+          <p>Twenty-four hostiles detected. Three are transmitting human command codes.</p>
+        </div>
+        <div class="dialogue-line">
+          <span class="speaker">UNKNOWN TRANSMISSION</span>
+          <p>Starship 1999, stop firing. We are not your enemy.</p>
+        </div>
+        <p class="dialogue-help">Tap to show the next message · Hold to skip the briefing</p>
+      </div>
+    </section>
+
+    <section class="page-shell section" id="systems" aria-labelledby="systems-title">
+      <div class="section-heading">
+        <p class="eyebrow">Gameplay expansion</p>
+        <h2 id="systems-title">Systems that stop the battles feeling identical</h2>
+      </div>
+
+      <div class="system-grid">
+        <article class="panel system-card">
+          <div class="system-icon">A</div>
+          <h3>Different objectives</h3>
+          <p>Destroy, survive, rescue, defend, hunt important targets or fight a boss.</p>
+        </article>
+        <article class="panel system-card">
+          <div class="system-icon">B</div>
+          <h3>Enemy roles</h3>
+          <p>Give each ship type a recognisable behaviour, strength and weakness.</p>
+        </article>
+        <article class="panel system-card">
+          <div class="system-icon">C</div>
+          <h3>Power-ups</h3>
+          <p>Drop temporary spread shots, shields, missiles, rapid fire and repairs.</p>
+        </article>
+        <article class="panel system-card">
+          <div class="system-icon">D</div>
+          <h3>New formations</h3>
+          <p>Use V shapes, columns, escort groups, spirals and enemies entering from the sides.</p>
+        </article>
+        <article class="panel system-card">
+          <div class="system-icon">E</div>
+          <h3>Planet locations</h3>
+          <p>Give mission groups a planet image, colour palette and environmental hazard.</p>
+        </article>
+        <article class="panel system-card">
+          <div class="system-icon">F</div>
+          <h3>Boss phases</h3>
+          <p>A boss changes its attacks as it loses health instead of being a larger normal enemy.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="page-shell section" aria-labelledby="enemies-title">
+      <div class="section-heading">
+        <p class="eyebrow">Enemy design</p>
+        <h2 id="enemies-title">Every enemy should make the player react differently</h2>
+      </div>
+
+      <div class="panel">
+        <table class="enemy-table">
+          <thead>
+            <tr>
+              <th>Enemy</th>
+              <th>Behaviour</th>
+              <th>How the player responds</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Grunt</td>
+              <td>Basic movement, one health, simple shots.</td>
+              <td>Destroy quickly to make space.</td>
+            </tr>
+            <tr>
+              <td>Sergeant</td>
+              <td>Fires short bursts and sends nearby Grunts into a dive.</td>
+              <td>Prioritise it before the formation becomes aggressive.</td>
+            </tr>
+            <tr>
+              <td>Interceptor</td>
+              <td>Low health but performs fast curved attacks.</td>
+              <td>Watch its entry direction and move early.</td>
+            </tr>
+            <tr>
+              <td>Bomber</td>
+              <td>Slow ship that drops a line of projectiles.</td>
+              <td>Move out of the danger lane or destroy it first.</td>
+            </tr>
+            <tr>
+              <td>Guardian</td>
+              <td>Protects nearby enemies with a visible shield.</td>
+              <td>Destroy the Guardian before attacking the protected group.</td>
+            </tr>
+            <tr>
+              <td>Captain</td>
+              <td>Large target with multiple attacks and several phases.</td>
+              <td>Learn its pattern and attack during safe openings.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="page-shell section" aria-labelledby="rewards-title">
+      <div class="section-heading">
+        <p class="eyebrow">Rewards and replay value</p>
+        <h2 id="rewards-title">Give the player small reasons to improve</h2>
+      </div>
+
+      <div class="system-grid">
+        <article class="panel system-card">
+          <div class="system-icon">★</div>
+          <h3>Mission stars</h3>
+          <p>One star for finishing, one for keeping lives and one for reaching a score target.</p>
+        </article>
+        <article class="panel system-card">
+          <div class="system-icon">⇧</div>
+          <h3>Simple upgrades</h3>
+          <p>Choose one improvement after boss missions: fire rate, shield duration or missile power.</p>
+        </article>
+        <article class="panel system-card">
+          <div class="system-icon">∞</div>
+          <h3>Arcade mode</h3>
+          <p>After the campaign, keep the existing score-focused mode for leaderboard competition.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="page-shell section" id="roadmap" aria-labelledby="roadmap-title">
+      <div class="section-heading">
+        <p class="eyebrow">Practical build plan</p>
+        <h2 id="roadmap-title">Build a small version first, then expand it</h2>
+        <p>
+          Do not attempt all ten missions at once. First prove that story screens, new
+          objectives and a boss work well together.
+        </p>
+      </div>
+
+      <div class="roadmap-grid">
+        <article class="panel roadmap-card">
+          <span class="difficulty">First milestone</span>
+          <h3>Three-level story demo</h3>
+          <ol>
+            <li>Add briefing and debriefing screens.</li>
+            <li>Give levels names and short dialogue.</li>
+            <li>Turn Sergeant into a real enemy.</li>
+            <li>Make level 2 a survival mission.</li>
+            <li>Make level 3 a miniboss mission.</li>
+          </ol>
+        </article>
+        <article class="panel roadmap-card">
+          <span class="difficulty">Second milestone</span>
+          <h3>Gameplay variety</h3>
+          <ol>
+            <li>Add one collectible rescue pod.</li>
+            <li>Add spread-shot and shield power-ups.</li>
+            <li>Add three formation shapes.</li>
+            <li>Add a defend-the-relay objective.</li>
+            <li>Use different planet backgrounds.</li>
+          </ol>
+        </article>
+        <article class="panel roadmap-card">
+          <span class="difficulty">Third milestone</span>
+          <h3>Complete campaign</h3>
+          <ol>
+            <li>Finish missions 4–10.</li>
+            <li>Add the final multi-phase boss.</li>
+            <li>Add mission unlock saving.</li>
+            <li>Add star ratings and upgrades.</li>
+            <li>Keep leaderboard play as Arcade Mode.</li>
+          </ol>
+        </article>
+      </div>
+
+      <div class="panel recommendation" style="margin-top: 22px;">
+        <div>
+          <h3>My recommended first release</h3>
+          <p>
+            Release a polished three-mission chapter before building the complete story.
+            If those three missions feel clearly different from each other, the design is
+            working. The remaining missions can then reuse the same systems.
+          </p>
+        </div>
+        <div class="recommendation-mark" aria-hidden="true">3</div>
+      </div>
+    </section>
+
+    <section class="page-shell section" aria-labelledby="first-title">
+      <div class="section-heading">
+        <p class="eyebrow">Definition of success</p>
+        <h2 id="first-title">The first version is successful when...</h2>
+      </div>
+
+      <div class="panel">
+        <ul class="checklist">
+          <li>A new player understands why they are fighting.</li>
+          <li>Levels 1, 2 and 3 do not feel like the same battle with faster enemies.</li>
+          <li>The story can be read quickly or skipped.</li>
+          <li>The Sergeant is visually and mechanically different from a Grunt.</li>
+          <li>The miniboss has at least two recognisable attack phases.</li>
+          <li>The player receives a satisfying reward or reveal after finishing the chapter.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="page-shell section" id="glossary" aria-labelledby="glossary-title">
+      <div class="section-heading">
+        <p class="eyebrow">Plain-language glossary</p>
+        <h2 id="glossary-title">What the game-design words mean</h2>
+      </div>
+
+      <div class="panel glossary">
+        <div class="glossary-item">
+          <strong>Gameplay loop</strong>
+          <span>The actions the player repeatedly performs while playing.</span>
+        </div>
+        <div class="glossary-item">
+          <strong>Objective</strong>
+          <span>The condition the player must complete to win a mission.</span>
+        </div>
+        <div class="glossary-item">
+          <strong>Wave</strong>
+          <span>A group of enemies that enters together.</span>
+        </div>
+        <div class="glossary-item">
+          <strong>Formation</strong>
+          <span>The shape or arrangement in which enemies move.</span>
+        </div>
+        <div class="glossary-item">
+          <strong>Power-up</strong>
+          <span>A temporary ability or improvement collected during a mission.</span>
+        </div>
+        <div class="glossary-item">
+          <strong>Boss phase</strong>
+          <span>A stage of a boss fight with a particular attack pattern or weakness.</span>
+        </div>
+        <div class="glossary-item">
+          <strong>Briefing</strong>
+          <span>A short message before a mission explaining the story and goal.</span>
+        </div>
+        <div class="glossary-item">
+          <strong>Vertical slice</strong>
+          <span>A small but polished sample containing the important parts of the final game.</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="page-shell">
+      Starship 1999 — Gameplay &amp; Story Expansion Plan<br>
+      Designed as a practical guide for expanding the existing Android/OpenGL project.
+    </div>
+  </footer>
+</body>
+</html>

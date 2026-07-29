@@ -2,8 +2,9 @@
 
 This directory contains the trusted leaderboard service for:
 
-- Firebase Authentication identities with non-blocking guest fallback;
-- Google Play Games display names with automatic guest pilot names;
+- stable Firebase identities linked to verified Play Games credentials;
+- non-blocking guest fallback with explicit guest status;
+- trusted, idempotent anonymous-to-established account migration;
 - idempotent score submissions;
 - all-time and ISO-week rankings;
 - server-owned Firestore writes;
@@ -16,6 +17,8 @@ source control.
 ## Data layout
 
 ```text
+account_migration_grants/{grantId}
+account_migrations/{grantId}
 players/{uid}
 submitted_runs/{uid}/runs/{runId}
 rate_limits/{uid}
@@ -24,8 +27,9 @@ leaderboards_weekly/{isoWeek}/entries/{uid}
 ```
 
 Direct client reads and writes are denied. Android calls `setPlayerName`,
-`submitScore`, `getLeaderboard`, and `getPlayerRank`; Cloud Functions use the
-Admin SDK to access Firestore.
+`submitScore`, `getLeaderboard`, `getPlayerRank`,
+`beginAnonymousAccountMigration`, and `completeAnonymousAccountMigration`;
+Cloud Functions use the Admin SDK to access Firestore.
 
 ## Local setup
 
@@ -64,7 +68,7 @@ npx firebase-tools@15.24.0 emulators:exec \
 
 1. Create or select the Firebase project.
 2. Register Android package `com.antash.invaders`.
-3. Enable Anonymous Authentication.
+3. Enable Anonymous and Play Games Authentication.
 4. Create the default Firestore database.
 5. Add debug and release SHA-256 fingerprints.
 6. Configure App Check with the debug provider for development and Play
@@ -72,8 +76,9 @@ npx firebase-tools@15.24.0 emulators:exec \
 7. Copy the generated `google-services.json` into `app/` locally.
 8. Copy `.firebaserc.example` to `.firebaserc` and replace the project ID.
 9. In Play Console, register package `com.antash.invaders`, its signing
-   fingerprints, and Play Games Services app ID `349463682343`; add development
-   accounts as Play Games testers.
+   fingerprints, Play Games Services app ID `349463682343`, and a Game Server
+   credential using the Firebase Web OAuth client; add development accounts as
+   Play Games testers.
 10. Deploy with:
 
 ```bash

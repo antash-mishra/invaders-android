@@ -1,6 +1,8 @@
 import {initializeApp} from "firebase-admin/app";
+import {randomUUID} from "node:crypto";
 import {
   DocumentData,
+  DocumentReference,
   DocumentSnapshot,
   FieldValue,
   Firestore,
@@ -19,6 +21,7 @@ import {
   DomainError,
   isoWeekId,
   normalizePlayerName,
+  selectStrongerEntry,
   shouldReplaceBest,
   validatePageSize,
   validatePeriod,
@@ -36,8 +39,15 @@ setGlobalOptions({
 const db = getFirestore();
 const RATE_WINDOW_MS = 60_000;
 const MAX_SUBMISSIONS_PER_WINDOW = 6;
+const MIGRATION_GRANT_TTL_MS = 15 * 60_000;
+const PLAY_GAMES_PROVIDER = "playgames.google.com";
+const GRANT_ID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const CALLABLE_OPTIONS = {
   enforceAppCheck: process.env.FUNCTIONS_EMULATOR !== "true",
+  // Gen 2 callable services must be reachable at the Cloud Run IAM layer.
+  // Firebase Auth and App Check are validated by the callable runtime below.
+  invoker: "public" as const,
 };
 
 interface LeaderboardEntry {
@@ -183,6 +193,184 @@ export const submitScore = onCall(
   },
 );
 
+export const beginAnonymousAccountMigration = onCall(
+  CALLABLE_OPTIONS,
+  async (request: CallableRequest<unknown>) => {
+    const sourceUid = requireUid(request);
+    requireAnonymousIdentity(request);
+
+    const grantId = randomUUID();
+    const expiresAt = Timestamp.fromMillis(Date.now() + MIGRATION_GRANT_TTL_MS);
+    await db.collection("account_migration_grants").doc(grantId).create({
+      sourceUid,
+      status: "pending",
+      createdAt: FieldValue.serverTimestamp(),
+      expiresAt,
+    });
+
+    return {
+      grantId,
+      expiresAt: expiresAt.toMillis(),
+    };
+  },
+);
+
+export const completeAnonymousAccountMigration = onCall(
+  CALLABLE_OPTIONS,
+  async (request: CallableRequest<unknown>) => {
+    const targetUid = requireUid(request);
+    requirePlayGamesIdentity(request);
+    const data = asRecord(request.data);
+    const grantId = data.grantId;
+    if (typeof grantId !== "string" || !GRANT_ID_PATTERN.test(grantId)) {
+      throw new HttpsError(
+        "invalid-argument",
+        "Migration grant ID is malformed.",
+      );
+    }
+
+    const weekId = isoWeekId(new Date());
+    return await db.runTransaction(async (transaction) => {
+      const grantRef = db.collection("account_migration_grants").doc(grantId);
+      const grant = await transaction.get(grantRef);
+      if (!grant.exists) {
+        throw new HttpsError("not-found", "Migration grant was not found.");
+      }
+
+      if (grant.get("status") === "completed") {
+        if (grant.get("targetUid") !== targetUid) {
+          throw new HttpsError(
+            "permission-denied",
+            "Migration grant belongs to another account.",
+          );
+        }
+        return {
+          migrated: false,
+          duplicate: true,
+          sourceUid: grant.get("sourceUid") as string,
+          targetUid,
+          weekId: grant.get("weekId") as string,
+        };
+      }
+
+      const expiresAt = grant.get("expiresAt") as Timestamp | undefined;
+      if (!expiresAt || expiresAt.toMillis() < Date.now()) {
+        throw new HttpsError(
+          "failed-precondition",
+          "Migration grant has expired.",
+        );
+      }
+
+      const sourceUid = grant.get("sourceUid") as string | undefined;
+      if (!sourceUid || sourceUid === targetUid) {
+        throw new HttpsError(
+          "failed-precondition",
+          "Migration source and target must be different accounts.",
+        );
+      }
+
+      const sourceProfileRef = db.collection("players").doc(sourceUid);
+      const targetProfileRef = db.collection("players").doc(targetUid);
+      const sourceAllTimeRef =
+        db.collection("leaderboards_all_time").doc(sourceUid);
+      const targetAllTimeRef =
+        db.collection("leaderboards_all_time").doc(targetUid);
+      const sourceWeeklyRef = db.collection("leaderboards_weekly")
+        .doc(weekId)
+        .collection("entries")
+        .doc(sourceUid);
+      const targetWeeklyRef = db.collection("leaderboards_weekly")
+        .doc(weekId)
+        .collection("entries")
+        .doc(targetUid);
+
+      const [
+        sourceProfile,
+        targetProfile,
+        sourceAllTime,
+        targetAllTime,
+        sourceWeekly,
+        targetWeekly,
+      ] = await Promise.all([
+        transaction.get(sourceProfileRef),
+        transaction.get(targetProfileRef),
+        transaction.get(sourceAllTimeRef),
+        transaction.get(targetAllTimeRef),
+        transaction.get(sourceWeeklyRef),
+        transaction.get(targetWeeklyRef),
+      ]);
+
+      const playerName =
+        (targetProfile.get("playerName") as string | undefined) ??
+        (sourceProfile.get("playerName") as string | undefined) ??
+        "PILOT";
+      const allTimeWinner = selectStrongerEntry(
+        scoreEntryData(targetAllTime),
+        scoreEntryData(sourceAllTime),
+      );
+      const weeklyWinner = selectStrongerEntry(
+        scoreEntryData(targetWeekly),
+        scoreEntryData(sourceWeekly),
+      );
+
+      transaction.set(targetProfileRef, {
+        playerName,
+        identityType: "play_games",
+        createdAt: targetProfile.exists ?
+          targetProfile.get("createdAt") :
+          sourceProfile.get("createdAt") ?? FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
+      }, {merge: true});
+
+      writeMigratedEntry(
+        transaction,
+        targetAllTimeRef,
+        sourceAllTimeRef,
+        allTimeWinner,
+        targetUid,
+        playerName,
+        grantId,
+      );
+      writeMigratedEntry(
+        transaction,
+        targetWeeklyRef,
+        sourceWeeklyRef,
+        weeklyWinner,
+        targetUid,
+        playerName,
+        grantId,
+      );
+
+      transaction.delete(sourceProfileRef);
+      const result = {
+        migrated: true,
+        duplicate: false,
+        sourceUid,
+        targetUid,
+        weekId,
+        allTimeBestScore: allTimeWinner?.bestScore ?? null,
+        weeklyBestScore: weeklyWinner?.bestScore ?? null,
+      };
+      transaction.update(grantRef, {
+        status: "completed",
+        targetUid,
+        weekId,
+        result,
+        completedAt: FieldValue.serverTimestamp(),
+      });
+      transaction.set(
+        db.collection("account_migrations").doc(grantId),
+        {
+          ...result,
+          type: "anonymous_to_play_games",
+          completedAt: FieldValue.serverTimestamp(),
+        },
+      );
+      return result;
+    });
+  },
+);
+
 export const getLeaderboard = onCall(
   CALLABLE_OPTIONS,
   async (request: CallableRequest<unknown>) => {
@@ -275,6 +463,61 @@ function requireUid(request: CallableRequest<unknown>): string {
   return request.auth.uid;
 }
 
+function requireAnonymousIdentity(request: CallableRequest<unknown>): void {
+  if (firebaseSignInProvider(request) !== "anonymous") {
+    throw new HttpsError(
+      "permission-denied",
+      "Only an anonymous account can create a migration grant.",
+    );
+  }
+}
+
+function requirePlayGamesIdentity(request: CallableRequest<unknown>): void {
+  const provider = firebaseSignInProvider(request);
+  const identities = firebaseIdentities(request);
+  if (provider !== PLAY_GAMES_PROVIDER &&
+      !Object.prototype.hasOwnProperty.call(
+        identities,
+        PLAY_GAMES_PROVIDER,
+      )) {
+    throw new HttpsError(
+      "permission-denied",
+      "A verified Play Games Firebase identity is required.",
+    );
+  }
+}
+
+function firebaseSignInProvider(
+  request: CallableRequest<unknown>,
+): string | undefined {
+  const firebase = firebaseClaims(request);
+  return typeof firebase.sign_in_provider === "string" ?
+    firebase.sign_in_provider :
+    undefined;
+}
+
+function firebaseIdentities(
+  request: CallableRequest<unknown>,
+): Record<string, unknown> {
+  const identities = firebaseClaims(request).identities;
+  return typeof identities === "object" &&
+    identities !== null &&
+    !Array.isArray(identities) ?
+    identities as Record<string, unknown> :
+    {};
+}
+
+function firebaseClaims(
+  request: CallableRequest<unknown>,
+): Record<string, unknown> {
+  const firebase = request.auth?.token.firebase;
+  return typeof firebase === "object" &&
+    firebase !== null &&
+    !Array.isArray(firebase) ?
+    firebase as Record<string, unknown> :
+    {};
+}
+
 function asRecord(value: unknown): Record<string, unknown> {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     throw new HttpsError("invalid-argument", "Request data must be an object.");
@@ -322,6 +565,46 @@ function entryWrite(
     appVersion: run.appVersion,
     updatedAt: FieldValue.serverTimestamp(),
   };
+}
+
+interface MigratableScoreEntry extends DocumentData {
+  bestScore: number;
+  highestLevel: number;
+}
+
+function scoreEntryData(
+  snapshot: DocumentSnapshot,
+): MigratableScoreEntry | undefined {
+  if (!snapshot.exists) {
+    return undefined;
+  }
+  const data = snapshot.data() as DocumentData;
+  if (typeof data.bestScore !== "number" ||
+      typeof data.highestLevel !== "number") {
+    return undefined;
+  }
+  return data as MigratableScoreEntry;
+}
+
+function writeMigratedEntry(
+  transaction: Transaction,
+  targetRef: DocumentReference,
+  sourceRef: DocumentReference,
+  winner: MigratableScoreEntry | undefined,
+  targetUid: string,
+  playerName: string,
+  grantId: string,
+): void {
+  if (winner !== undefined) {
+    transaction.set(targetRef, {
+      ...winner,
+      uid: targetUid,
+      playerName,
+      migratedWithGrant: grantId,
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+  }
+  transaction.delete(sourceRef);
 }
 
 function enforceRateLimit(

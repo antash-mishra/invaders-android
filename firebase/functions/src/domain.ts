@@ -39,6 +39,11 @@ export interface ValidScoreSubmission {
   appVersion: string;
 }
 
+export interface ScoreEntryCandidate {
+  bestScore: number;
+  highestLevel: number;
+}
+
 export function normalizePlayerName(value: unknown): string {
   if (typeof value !== "string") {
     throw new DomainError("INVALID_PLAYER_NAME", "Player name must be text.");
@@ -155,6 +160,24 @@ export function shouldReplaceBest(
   }
   return nextScore === currentScore &&
     nextLevel > (currentLevel ?? 0);
+}
+
+export function selectStrongerEntry<T extends ScoreEntryCandidate>(
+  target: T | undefined,
+  source: T | undefined,
+): T | undefined {
+  if (target === undefined) {
+    return source;
+  }
+  if (source === undefined) {
+    return target;
+  }
+  return shouldReplaceBest(
+    target.bestScore,
+    target.highestLevel,
+    source.bestScore,
+    source.highestLevel,
+  ) ? source : target;
 }
 
 function requireString(value: unknown, field: string): string {

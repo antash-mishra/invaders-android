@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <iostream>
 #include <chrono>
+#include <atomic>
 #include "stb_image.h"
 #include "shader.h"
 #include "stb_easy_font.h"
@@ -173,6 +174,7 @@ static int playerScore = 0;
 static int playerLives = 3;
 static bool g_scoreSubmittedForRun = false;
 static float g_runStartedAtSeconds = 0.0f;
+static std::atomic<bool> g_leaderboardScreenVisible{false};
 
 // ===== LEVEL SYSTEM =====
 int currentLevel = 1;
@@ -375,7 +377,7 @@ static bool g_playerMoving = false;
 
 // Forward declarations
 static void showLeaderboard();
-static void submitScoreToLeaderboard(long score);
+static void completeRunOnLeaderboard(long score);
 static void testLeaderboardAccess();
 static void testScoreSubmission();
 static void forceRefreshGameState();
@@ -716,7 +718,7 @@ void updateEnemyBullets(float deltaTime) {
                     std::cout << "Game Over! Final Score: " << playerScore << std::endl;
 
                     // Submit the final run through the Android leaderboard service.
-                    submitScoreToLeaderboard(playerScore);
+                    completeRunOnLeaderboard(playerScore);
                     initGameOverButtons();
                     updateBackgroundMusicForState();
                 }
@@ -1527,7 +1529,7 @@ void advanceToNextLevel() {
         std::cout << "You Won! Final Score: " << playerScore << std::endl;
 
         // Submit final score upon victory
-        submitScoreToLeaderboard(playerScore);
+        completeRunOnLeaderboard(playerScore);
         initGameOverButtons();
         updateBackgroundMusicForState();
     } else {
@@ -1984,7 +1986,7 @@ static void updateGame(float deltaTime) {
         if (playerLives <= 0) {
             gameState = GameState::GAME_OVER;
             std::cout << "Game Over! Final Score: " << playerScore << std::endl;
-            submitScoreToLeaderboard(playerScore);
+            completeRunOnLeaderboard(playerScore);
             initGameOverButtons();
             updateBackgroundMusicForState();
         } else if (aliveEnemyPositions.empty() && !levelComplete) {
@@ -2069,6 +2071,13 @@ static void renderGame() {
 
         glBindVertexArray(0);
 
+        // The Android leaderboard menu draws its content over this exact scene.
+        // Hide the native menu labels so the parallax background is the only
+        // layer shared beneath it.
+        if (g_leaderboardScreenVisible.load(std::memory_order_relaxed)) {
+            return;
+        }
+
         // Render menu buttons with proper centering
         for (const auto& button : menuButtons) {
             renderText(button.text.c_str(), button.pixelX, button.pixelY, button.scale, button.color);
@@ -2097,6 +2106,12 @@ static void renderGame() {
         }
 
         glBindVertexArray(0);
+
+        // Keep the same clean Mountain Dusk scene behind the leaderboard when
+        // it is opened from a completed run.
+        if (g_leaderboardScreenVisible.load(std::memory_order_relaxed)) {
+            return;
+        }
 
         // ---- Centered headline and score ----
         std::string message    = (gameState == GameState::GAME_OVER) ? "GAME OVER" : "YOU WON!";
@@ -2829,6 +2844,16 @@ Java_com_antash_invaders_MainActivity_nativeOnResume(JNIEnv *env, jobject thiz) 
 }
 
 extern "C" JNIEXPORT void JNICALL
+Java_com_antash_invaders_MainActivity_nativeSetLeaderboardVisible(
+        JNIEnv *env,
+        jobject thiz,
+        jboolean visible) {
+    g_leaderboardScreenVisible.store(
+            visible == JNI_TRUE,
+            std::memory_order_relaxed);
+}
+
+extern "C" JNIEXPORT void JNICALL
 Java_com_antash_invaders_MainActivity_nativeOnDestroy(JNIEnv *env, jobject thiz) {
     LOGI("Game destroyed");
     if (audioManager && g_musicStarted) {
@@ -2980,7 +3005,7 @@ Java_com_antash_invaders_MainActivity_nativeOnDestroy(JNIEnv *env, jobject thiz)
 // static JavaVM* g_javaVM = nullptr;
 // static jobject g_mainActivityObj = nullptr; // Global ref to be able to call back
 
-static void submitScoreToLeaderboard(long score) {
+static void completeRunOnLeaderboard(long score) {
     // A terminal condition can be observed by both collision handling and the
     // main update loop during the same frame. Only emit one score event per run.
     if (g_scoreSubmittedForRun) {
@@ -2994,7 +3019,7 @@ static void submitScoreToLeaderboard(long score) {
     if (g_javaVM->AttachCurrentThread(&env, nullptr) != JNI_OK) return;
     jclass cls = env->GetObjectClass(g_mainActivityObj);
     if (!cls) return;
-    jmethodID method = env->GetMethodID(cls, "submitScoreJNI", "(JIJ)V");
+    jmethodID method = env->GetMethodID(cls, "onRunCompletedJNI", "(JIJ)V");
     if (method) {
         int reportedLevel = maxLevel > 0
                 ? std::min(currentLevel, maxLevel)

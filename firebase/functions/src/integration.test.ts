@@ -47,6 +47,27 @@ test("Firebase emulators enforce the complete leaderboard contract", async () =>
     {playerName: "Nova 99"},
   );
 
+  const migrationGrant = await callResult<{
+    grantId: string;
+    expiresAt: number;
+  }>(
+    "beginAnonymousAccountMigration",
+    {},
+    pilotOne,
+  );
+  assert.match(
+    migrationGrant.grantId,
+    /^[0-9a-f]{8}-[0-9a-f-]{27}$/i,
+  );
+  assert.ok(migrationGrant.expiresAt > Date.now());
+
+  const unverifiedMigration = await callFunction(
+    "completeAnonymousAccountMigration",
+    {grantId: migrationGrant.grantId},
+    pilotTwo,
+  );
+  assert.equal(unverifiedMigration.error?.status, "PERMISSION_DENIED");
+
   await callResult(
     "setPlayerName",
     {playerName: "Astra X"},
@@ -147,6 +168,84 @@ test("Firebase emulators enforce the complete leaderboard contract", async () =>
   );
   assert.equal(rateLimited.error?.status, "RESOURCE_EXHAUSTED");
 
+  const migrationSource = await registerAnonymous();
+  const migrationTarget = await registerPlayGames("stable-player-001");
+  await callResult(
+    "setPlayerName",
+    {playerName: "Guest Merge"},
+    migrationSource,
+  );
+  await callResult(
+    "setPlayerName",
+    {playerName: "Stable Merge"},
+    migrationTarget,
+  );
+  await callResult<ScoreResult>(
+    "submitScore",
+    {
+      ...run,
+      runId: "migration-source-run-01",
+      score: 500_000,
+      level: 9,
+    },
+    migrationSource,
+  );
+  await callResult<ScoreResult>(
+    "submitScore",
+    {
+      ...run,
+      runId: "migration-target-run-01",
+      score: 400_000,
+      level: 10,
+    },
+    migrationTarget,
+  );
+
+  const mergeGrant = await callResult<{grantId: string}>(
+    "beginAnonymousAccountMigration",
+    {},
+    migrationSource,
+  );
+  const merged = await callResult<{
+    migrated: boolean;
+    duplicate: boolean;
+    allTimeBestScore: number;
+    weeklyBestScore: number;
+  }>(
+    "completeAnonymousAccountMigration",
+    {grantId: mergeGrant.grantId},
+    migrationTarget,
+  );
+  assert.equal(merged.migrated, true);
+  assert.equal(merged.duplicate, false);
+  assert.equal(merged.allTimeBestScore, 500_000);
+  assert.equal(merged.weeklyBestScore, 500_000);
+
+  const mergedAgain = await callResult<{
+    migrated: boolean;
+    duplicate: boolean;
+  }>(
+    "completeAnonymousAccountMigration",
+    {grantId: mergeGrant.grantId},
+    migrationTarget,
+  );
+  assert.equal(mergedAgain.migrated, false);
+  assert.equal(mergedAgain.duplicate, true);
+
+  const mergedLeaderboard = await callResult<LeaderboardResult>(
+    "getLeaderboard",
+    {period: "all_time", limit: 10},
+    migrationTarget,
+  );
+  assert.equal(mergedLeaderboard.player?.playerName, "Stable Merge");
+  assert.equal(mergedLeaderboard.player?.bestScore, 500_000);
+  assert.equal(
+    mergedLeaderboard.entries.filter(
+      (entry) => entry.playerName === "Guest Merge",
+    ).length,
+    0,
+  );
+
   const directWrite = await fetch(
     `${FIRESTORE_URL}/leaderboards_all_time/hacker`,
     {
@@ -188,6 +287,33 @@ async function registerAnonymous(): Promise<string> {
     headers: {"content-type": "application/json"},
     body: JSON.stringify({returnSecureToken: true}),
   });
+  const body = await response.json() as {idToken?: string; error?: unknown};
+  assert.equal(response.ok, true, JSON.stringify(body));
+  assert.ok(body.idToken);
+  return body.idToken;
+}
+
+async function registerPlayGames(playerId: string): Promise<string> {
+  const postBody = new URLSearchParams({
+    providerId: "playgames.google.com",
+    id_token: JSON.stringify({
+      sub: playerId,
+      name: "Verified Pilot",
+    }),
+  }).toString();
+  const response = await fetch(
+    `${AUTH_URL}/accounts:signInWithIdp?key=fake-key`,
+    {
+      method: "POST",
+      headers: {"content-type": "application/json"},
+      body: JSON.stringify({
+        requestUri: "http://localhost",
+        postBody,
+        returnIdpCredential: true,
+        returnSecureToken: true,
+      }),
+    },
+  );
   const body = await response.json() as {idToken?: string; error?: unknown};
   assert.equal(response.ok, true, JSON.stringify(body));
   assert.ok(body.idToken);

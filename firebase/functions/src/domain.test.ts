@@ -5,6 +5,7 @@ import {
   DomainError,
   isoWeekId,
   normalizePlayerName,
+  selectStrongerEntry,
   shouldReplaceBest,
   validatePageSize,
   validatePeriod,
@@ -83,6 +84,19 @@ test("replaces only improved scores or a higher level on a tie", () => {
   assert.equal(shouldReplaceBest(100, 3, 100, 4), true);
   assert.equal(shouldReplaceBest(100, 3, 100, 2), false);
   assert.equal(shouldReplaceBest(100, 3, 99, 9), false);
+});
+
+test("selects the stronger migration entry and keeps target on a full tie", () => {
+  const target = {bestScore: 100, highestLevel: 3, runId: "target"};
+  const higherScore = {bestScore: 101, highestLevel: 1, runId: "source-score"};
+  const higherLevel = {bestScore: 100, highestLevel: 4, runId: "source-level"};
+  const tie = {bestScore: 100, highestLevel: 3, runId: "source-tie"};
+
+  assert.equal(selectStrongerEntry(target, higherScore), higherScore);
+  assert.equal(selectStrongerEntry(target, higherLevel), higherLevel);
+  assert.equal(selectStrongerEntry(target, tie), target);
+  assert.equal(selectStrongerEntry(undefined, higherScore), higherScore);
+  assert.equal(selectStrongerEntry(target, undefined), target);
 });
 
 test("validates leaderboard period and bounded page size", () => {

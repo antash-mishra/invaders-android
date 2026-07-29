@@ -6,6 +6,8 @@ import android.os.Handler;
 import android.os.Looper;
 
 import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.PlayGamesAuthProvider;
+import com.google.firebase.auth.UserInfo;
 import com.google.firebase.functions.FirebaseFunctions;
 import com.google.firebase.functions.FirebaseFunctionsException;
 import com.google.firebase.functions.HttpsCallableResult;
@@ -38,6 +40,7 @@ final class FirebaseLeaderboardRepository implements LeaderboardRepository {
     private final SharedPreferences preferences;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final List<AuthWaiter> authWaiters = new ArrayList<>();
+    private final List<SubmitCallback> submissionWaiters = new ArrayList<>();
     private final PendingScoreStore pendingScoreStore;
     private boolean authenticationInFlight;
     private boolean submissionInFlight;
@@ -61,7 +64,7 @@ final class FirebaseLeaderboardRepository implements LeaderboardRepository {
                 new PlayerNameCallback() {
                     @Override
                     public void onSaved(String ignored) {
-                        flushPendingScore(null);
+                        flushPendingScore();
                     }
 
                     @Override
@@ -81,12 +84,29 @@ final class FirebaseLeaderboardRepository implements LeaderboardRepository {
     @Override
     public void submitScore(ScoreSubmission submission, SubmitCallback callback) {
         pendingScoreStore.saveHighest(submission);
-        flushPendingScore(callback);
+        if (callback != null) {
+            submissionWaiters.add(callback);
+        }
+        flushPendingScore();
     }
 
     @Override
     public String getPlayerName() {
         return preferences.getString(KEY_PLAYER_NAME, "");
+    }
+
+    @Override
+    public boolean hasStableIdentity() {
+        if (auth.getCurrentUser() == null) {
+            return false;
+        }
+        for (UserInfo identity : auth.getCurrentUser().getProviderData()) {
+            if (PlayGamesAuthProvider.PROVIDER_ID.equals(
+                    identity.getProviderId())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override
@@ -120,7 +140,7 @@ final class FirebaseLeaderboardRepository implements LeaderboardRepository {
                                     return;
                                 }
                                 callback.onSaved(normalized);
-                                flushPendingScore(null);
+                                flushPendingScore();
                             }));
                 },
                 error -> callback.onError(readableError(error)));
@@ -152,15 +172,13 @@ final class FirebaseLeaderboardRepository implements LeaderboardRepository {
                 }));
     }
 
-    private void flushPendingScore(SubmitCallback callback) {
+    private void flushPendingScore() {
         ScoreSubmission pending = pendingScoreStore.get();
         if (pending == null) {
             return;
         }
         if (getPlayerName().isEmpty()) {
-            if (callback != null) {
-                callback.onError("PLAYER IDENTITY IS STILL CONNECTING");
-            }
+            deliverSubmissionError("PLAYER IDENTITY IS STILL CONNECTING");
             return;
         }
         if (submissionInFlight) {
@@ -179,9 +197,8 @@ final class FirebaseLeaderboardRepository implements LeaderboardRepository {
                             .addOnCompleteListener(task -> mainHandler.post(() -> {
                                 submissionInFlight = false;
                                 if (!task.isSuccessful()) {
-                                    if (callback != null) {
-                                        callback.onError(readableError(task.getException()));
-                                    }
+                                    deliverSubmissionError(
+                                            readableError(task.getException()));
                                     return;
                                 }
 
@@ -190,19 +207,30 @@ final class FirebaseLeaderboardRepository implements LeaderboardRepository {
                                         result.get("acceptedBestScore"),
                                         current.score);
                                 pendingScoreStore.removeIfRun(current.runId);
-                                if (callback != null) {
-                                    callback.onSubmitted(acceptedBest);
-                                }
                                 if (pendingScoreStore.get() != null) {
-                                    flushPendingScore(null);
+                                    flushPendingScore();
+                                } else {
+                                    deliverSubmissionSuccess(acceptedBest);
                                 }
                             }));
                 },
-                error -> {
-                    if (callback != null) {
-                        callback.onError(readableError(error));
-                    }
-                });
+                error -> deliverSubmissionError(readableError(error)));
+    }
+
+    private void deliverSubmissionSuccess(long acceptedBestScore) {
+        List<SubmitCallback> callbacks = new ArrayList<>(submissionWaiters);
+        submissionWaiters.clear();
+        for (SubmitCallback callback : callbacks) {
+            callback.onSubmitted(acceptedBestScore);
+        }
+    }
+
+    private void deliverSubmissionError(String message) {
+        List<SubmitCallback> callbacks = new ArrayList<>(submissionWaiters);
+        submissionWaiters.clear();
+        for (SubmitCallback callback : callbacks) {
+            callback.onError(message);
+        }
     }
 
     private void ensureAuthenticated(Runnable success, ErrorConsumer failure) {

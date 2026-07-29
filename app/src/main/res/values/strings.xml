@@ -2,4 +2,7 @@
     <string name="app_name">Invaders</string>
     <!-- Existing Play Games Services project ID. Scores remain on Firebase. -->
     <string name="gps_app_id" translatable="false">349463682343</string>
+    <!-- Public Game Server OAuth client registered with Play Games Services.
+         The client secret belongs only in Firebase Authentication. -->
+    <string name="play_games_web_client_id" translatable="false">349463682343-2upiqbp6kvofh7ar27hjk2b87r991nvh.apps.googleusercontent.com</string>
 </resources>

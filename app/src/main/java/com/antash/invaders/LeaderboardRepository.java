@@ -28,5 +28,7 @@ interface LeaderboardRepository {
 
     String getPlayerName();
 
+    boolean hasStableIdentity();
+
     void updatePlayerName(String playerName, PlayerNameCallback callback);
 }
