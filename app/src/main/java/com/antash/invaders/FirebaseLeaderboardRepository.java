@@ -59,19 +59,6 @@ final class FirebaseLeaderboardRepository implements LeaderboardRepository {
                     + UUID.randomUUID().toString().substring(0, 4).toUpperCase(Locale.US);
             preferences.edit().putString(KEY_PLAYER_NAME, guestName).apply();
         }
-        updatePlayerName(
-                getPlayerName(),
-                new PlayerNameCallback() {
-                    @Override
-                    public void onSaved(String ignored) {
-                        flushPendingScore();
-                    }
-
-                    @Override
-                    public void onError(String ignored) {
-                        // Gameplay and cached leaderboard data remain available.
-                    }
-                });
     }
 
     @Override
@@ -123,6 +110,10 @@ final class FirebaseLeaderboardRepository implements LeaderboardRepository {
         }
 
         preferences.edit().putString(KEY_PLAYER_NAME, normalized).apply();
+        if (!hasStableIdentity()) {
+            callback.onSaved(normalized);
+            return;
+        }
         ensureAuthenticated(
                 () -> {
                     Map<String, Object> data = new HashMap<>();
@@ -149,7 +140,7 @@ final class FirebaseLeaderboardRepository implements LeaderboardRepository {
     private void loadRemote(Period period, LoadCallback callback) {
         Map<String, Object> request = new HashMap<>();
         request.put("period", period == Period.ALL_TIME ? "all_time" : "this_week");
-        request.put("limit", 25);
+        request.put("limit", 5);
 
         functions.getHttpsCallable("getLeaderboard")
                 .call(request)
@@ -179,6 +170,11 @@ final class FirebaseLeaderboardRepository implements LeaderboardRepository {
         }
         if (getPlayerName().isEmpty()) {
             deliverSubmissionError("PLAYER IDENTITY IS STILL CONNECTING");
+            return;
+        }
+        if (!hasStableIdentity()) {
+            deliverSubmissionError(
+                    "CONNECT PLAY GAMES TO PUBLISH LEADERBOARD SCORES");
             return;
         }
         if (submissionInFlight) {

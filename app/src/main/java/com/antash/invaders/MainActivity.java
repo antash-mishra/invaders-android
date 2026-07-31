@@ -139,8 +139,8 @@ public class MainActivity extends AppCompatActivity {
                             if (!isCurrentAttempt(attempt)) {
                                 return;
                             }
-                            // Play Games is an account upgrade, not a gameplay
-                            // prerequisite. Continue as a clearly labeled guest.
+                            // Play Games is not a gameplay prerequisite.
+                            // Guest scores stay local and never enter rankings.
                             playGamesReady = true;
                             stableIdentityReady = true;
                             playGamesFailure = message;
@@ -222,7 +222,7 @@ public class MainActivity extends AppCompatActivity {
                             if (!isCurrentAttempt(attempt)) {
                                 return;
                             }
-                            // Preserve guest play and the local score queue.
+                            // Preserve guest play and the local-only score queue.
                             // A pending collision grant is retried next launch.
                             identityConnectionStarted = false;
                             stableIdentityReady = true;
@@ -427,7 +427,7 @@ public class MainActivity extends AppCompatActivity {
 
                     @Override
                     public void onError(String message) {
-                        // The generated guest identity remains usable offline.
+                        // The generated guest identity remains local-only.
                     }
                 });
     }

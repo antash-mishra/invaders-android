@@ -105,6 +105,7 @@ export const submitScore = onCall(
   CALLABLE_OPTIONS,
   async (request: CallableRequest<unknown>) => {
     const uid = requireUid(request);
+    requirePlayGamesIdentity(request);
     const run = mapDomainError(() => validateScoreSubmission(request.data));
     const weekId = isoWeekId(new Date());
 

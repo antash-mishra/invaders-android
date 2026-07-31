@@ -1,67 +1,100 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Invaders 1999 — Native Menu Leaderboard Report</title>
+  <meta name="color-scheme" content="dark">
+  <title>Starship 1999 — Borderless Leaderboard Redesign</title>
   <style>
     :root {
-      color-scheme: dark;
-      --ink: #050616;
+      --ink: #09091b;
+      --panel: #11112a;
+      --panel-soft: rgba(17, 17, 42, .68);
       --cyan: #1debed;
       --yellow: #ffec2d;
       --orange: #ff742d;
       --white: #eff2ff;
       --muted: #a5aecd;
-      --line: rgba(29, 235, 237, .22);
+      --line: rgba(165, 174, 205, .18);
+      --shadow: 0 28px 80px rgba(0, 0, 0, .38);
     }
 
-    * { box-sizing: border-box; }
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
 
     body {
       margin: 0;
       color: var(--white);
       background:
-        radial-gradient(circle at 50% -15%, #37204f 0, transparent 42rem),
-        linear-gradient(180deg, #120b28, var(--ink));
-      font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+        radial-gradient(circle at 50% -10%, rgba(101, 52, 119, .56), transparent 34rem),
+        linear-gradient(180deg, #17102d 0, var(--ink) 42rem);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       line-height: 1.55;
     }
 
+    a {
+      color: inherit;
+    }
+
     .shell {
-      width: min(1120px, calc(100% - 32px));
-      margin: 0 auto;
+      width: min(1180px, calc(100% - 32px));
+      margin-inline: auto;
     }
 
-    header {
-      padding: 64px 0 38px;
-      border-bottom: 1px solid var(--line);
-    }
-
-    .eyebrow {
-      margin: 0 0 12px;
-      color: var(--cyan);
-      font: 700 .75rem/1.2 ui-monospace, monospace;
-      letter-spacing: .14em;
+    .mono,
+    .eyebrow,
+    .badge,
+    .step-number,
+    .comparison-label,
+    footer {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-weight: 800;
+      letter-spacing: .1em;
       text-transform: uppercase;
     }
 
-    h1, h2, h3 {
+    header {
+      min-height: 64vh;
+      display: grid;
+      align-items: end;
+      padding: 84px 0 64px;
+    }
+
+    .eyebrow {
+      margin: 0 0 18px;
+      color: var(--cyan);
+      font-size: .76rem;
+    }
+
+    h1,
+    h2,
+    h3,
+    p {
       margin-top: 0;
-      line-height: 1.12;
     }
 
     h1 {
-      max-width: 900px;
-      margin-bottom: 16px;
+      max-width: 940px;
+      margin-bottom: 22px;
+      font-size: clamp(3rem, 8vw, 6.8rem);
+      line-height: .94;
+      letter-spacing: -.065em;
+    }
+
+    h1 span {
       color: var(--yellow);
-      font-size: clamp(2.4rem, 7vw, 5rem);
-      letter-spacing: -.05em;
     }
 
     h2 {
-      margin-bottom: 18px;
-      font-size: clamp(1.6rem, 3vw, 2.3rem);
+      margin-bottom: 12px;
+      font-size: clamp(1.9rem, 4vw, 3.2rem);
+      line-height: 1;
+      letter-spacing: -.04em;
     }
 
     h3 {
@@ -70,144 +103,266 @@
     }
 
     .lede {
-      max-width: 790px;
-      margin: 0;
-      color: #c8d0e9;
-      font-size: 1.06rem;
+      max-width: 770px;
+      margin-bottom: 26px;
+      color: #cbd1e6;
+      font-size: clamp(1rem, 2vw, 1.18rem);
     }
 
-    .pills {
+    .badges {
       display: flex;
       flex-wrap: wrap;
       gap: 9px;
-      margin-top: 24px;
     }
 
-    .pill {
-      padding: 7px 11px;
+    .badge {
+      padding: 8px 11px;
       color: var(--cyan);
-      background: rgba(29, 235, 237, .06);
-      border: 1px solid rgba(29, 235, 237, .24);
+      background: rgba(29, 235, 237, .07);
+      border: 1px solid rgba(29, 235, 237, .25);
       border-radius: 999px;
-      font-size: .8rem;
+      font-size: .68rem;
     }
 
     main {
-      padding: 42px 0 72px;
+      padding-bottom: 84px;
     }
 
     section {
-      margin-bottom: 52px;
+      margin-bottom: 88px;
     }
 
-    .principles {
+    .section-intro {
+      max-width: 720px;
+      margin-bottom: 28px;
+      color: var(--muted);
+    }
+
+    .comparison {
+      padding: clamp(14px, 3vw, 28px);
+      background: rgba(5, 6, 22, .72);
+      border: 1px solid var(--line);
+      border-radius: 24px;
+      box-shadow: var(--shadow);
+    }
+
+    .compare-stage {
+      position: relative;
+      width: min(100%, 540px);
+      aspect-ratio: 9 / 20;
+      margin-inline: auto;
+      overflow: hidden;
+      background: #050616;
+      border-radius: 18px;
+      isolation: isolate;
+    }
+
+    .compare-stage img {
+      position: absolute;
+      inset: 0;
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      user-select: none;
+      pointer-events: none;
+    }
+
+    .after-image {
+      clip-path: inset(0 50% 0 0);
+    }
+
+    .divider {
+      position: absolute;
+      z-index: 2;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 2px;
+      background: var(--yellow);
+      transform: translateX(-1px);
+      pointer-events: none;
+    }
+
+    .comparison-label {
+      position: absolute;
+      top: 14px;
+      z-index: 2;
+      padding: 7px 10px;
+      border-radius: 999px;
+      background: rgba(5, 6, 22, .82);
+      box-shadow: 0 5px 24px rgba(0, 0, 0, .32);
+      font-size: .66rem;
+    }
+
+    .comparison-label.before {
+      right: 14px;
+      color: var(--orange);
+    }
+
+    .comparison-label.after {
+      left: 14px;
+      color: var(--cyan);
+    }
+
+    .slider {
+      width: min(100%, 540px);
+      margin: 22px auto 6px;
+    }
+
+    .slider-labels {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      color: var(--muted);
+      font-size: .78rem;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--yellow);
+      cursor: ew-resize;
+    }
+
+    .capture-note {
+      max-width: 680px;
+      margin: 18px auto 0;
+      color: var(--muted);
+      text-align: center;
+      font-size: .83rem;
+    }
+
+    .grid {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 16px;
     }
 
-    .principle,
-    .verification {
-      padding: 20px;
-      background: rgba(7, 8, 28, .62);
+    .card {
+      min-height: 210px;
+      padding: 22px;
+      background: var(--panel-soft);
       border: 1px solid var(--line);
-      border-radius: 12px;
+      border-radius: 16px;
     }
 
-    .principle span {
+    .card .mono {
       display: block;
-      margin-bottom: 16px;
+      margin-bottom: 28px;
       color: var(--orange);
-      font: 700 .7rem/1 ui-monospace, monospace;
-      letter-spacing: .12em;
+      font-size: .68rem;
     }
 
-    .principle p,
-    .verification p,
-    figcaption {
-      margin: 0;
+    .card p {
+      margin-bottom: 0;
       color: var(--muted);
-      font-size: .9rem;
+      font-size: .92rem;
     }
 
-    .screens {
+    .plan {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 18px;
-      align-items: start;
+      gap: 12px;
+      counter-reset: plan;
     }
 
-    figure {
-      margin: 0;
-      overflow: hidden;
-      background: #030412;
+    .step {
+      display: grid;
+      grid-template-columns: 54px 1fr auto;
+      gap: 18px;
+      align-items: center;
+      padding: 19px 22px;
+      background: var(--panel-soft);
       border: 1px solid var(--line);
       border-radius: 14px;
-      box-shadow: 0 20px 60px rgba(0, 0, 0, .28);
     }
 
-    figure a {
-      display: block;
-      line-height: 0;
+    .step-number {
+      color: var(--orange);
+      font-size: .78rem;
     }
 
-    figure img {
-      display: block;
-      width: 100%;
-      height: auto;
+    .step h3,
+    .step p {
+      margin-bottom: 0;
     }
 
-    figcaption {
-      padding: 15px 17px 18px;
-      line-height: 1.5;
+    .step p {
+      margin-top: 4px;
+      color: var(--muted);
+      font-size: .86rem;
     }
 
-    figcaption strong {
-      display: block;
-      margin-bottom: 4px;
-      color: var(--white);
-      font-size: .95rem;
+    .status {
+      color: var(--cyan);
+      font-size: .72rem;
+      white-space: nowrap;
     }
 
     .checks {
       display: grid;
-      grid-template-columns: repeat(2, 1fr);
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 14px;
     }
 
-    .verification {
+    .check {
       position: relative;
-      padding-left: 52px;
+      padding: 21px 21px 21px 56px;
+      background: var(--panel-soft);
+      border: 1px solid var(--line);
+      border-radius: 14px;
     }
 
-    .verification::before {
+    .check::before {
       content: "✓";
       position: absolute;
-      top: 20px;
-      left: 20px;
+      top: 19px;
+      left: 21px;
       color: var(--yellow);
+      font-size: 1.2rem;
       font-weight: 900;
+    }
+
+    .check p {
+      margin-bottom: 0;
+      color: var(--muted);
+      font-size: .88rem;
     }
 
     code {
       color: var(--cyan);
-      font-family: ui-monospace, monospace;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     }
 
     footer {
-      padding: 24px 0 34px;
-      color: #7781a3;
+      padding: 26px 0 34px;
+      color: #737c9d;
       border-top: 1px solid var(--line);
-      font: 700 .7rem/1.5 ui-monospace, monospace;
-      letter-spacing: .1em;
-      text-transform: uppercase;
+      font-size: .68rem;
     }
 
-    @media (max-width: 760px) {
-      .principles,
-      .screens,
+    @media (max-width: 800px) {
+      header {
+        min-height: auto;
+        padding-top: 64px;
+      }
+
+      .grid,
       .checks {
         grid-template-columns: 1fr;
+      }
+
+      .step {
+        grid-template-columns: 42px 1fr;
+      }
+
+      .status {
+        grid-column: 2;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html {
+        scroll-behavior: auto;
       }
     }
   </style>
@@ -215,111 +370,176 @@
 <body>
   <header>
     <div class="shell">
-      <p class="eyebrow">Invaders 1999 // replacement implementation</p>
-      <h1>Leaderboard is now part of the main menu world</h1>
+      <p class="eyebrow">Starship 1999 // leaderboard UI report</p>
+      <h1>Scores without <span>boxes.</span></h1>
       <p class="lede">
-        The rejected dashboard treatment has been removed. Rankings now appear
-        directly over the same native Mountain Dusk scene as the main menu, with
-        only a light transparent readability layer and lightly tinted rows.
+        The leaderboard now uses the same sparse, text-first language as the
+        start and restart screens. Repeated row fills, separator-like gaps, and
+        the current-player outline are gone. Each entry now contains only the
+        player name and score, with arcade hierarchy supplied by scale, color,
+        glow, and motion.
       </p>
-      <div class="pills">
-        <span class="pill">Build successful</span>
-        <span class="pill">Unit tests passed</span>
-        <span class="pill">Pixel 8 · 1080 × 2400</span>
+      <div class="badges">
+        <span class="badge">1080 × 2400 captures</span>
+        <span class="badge">Build successful</span>
+        <span class="badge">Unit tests passed</span>
+        <span class="badge">No row borders</span>
       </div>
     </div>
   </header>
 
   <main class="shell">
-    <section>
-      <h2>Replacement direction</h2>
-      <div class="principles">
-        <article class="principle">
-          <span>01 // NO DASHBOARD</span>
-          <h3>No full-screen card</h3>
+    <section aria-labelledby="comparison-title">
+      <p class="eyebrow">01 // visual proof</p>
+      <h2 id="comparison-title">Before and after</h2>
+      <p class="section-intro">
+        Drag the control to compare the same ten-score state. The redesigned
+        screen exposes the animated scene between entries and replaces the
+        four-column table with a simple name-and-score list.
+      </p>
+
+      <div class="comparison">
+        <div class="compare-stage" id="compare-stage">
+          <img src="leaderboard-before.png"
+               alt="Before: leaderboard rows displayed as repeated translucent rectangles">
+          <span class="comparison-label before">Before</span>
+
+          <img class="after-image"
+               id="after-image"
+               src="leaderboard-after.png"
+               alt="After: borderless leaderboard rows float directly over the game scene">
+          <span class="comparison-label after">After</span>
+          <span class="divider" id="divider" aria-hidden="true"></span>
+        </div>
+
+        <div class="slider">
+          <div class="slider-labels" aria-hidden="true">
+            <span>After</span>
+            <span>Before</span>
+          </div>
+          <input id="compare-range"
+                 type="range"
+                 min="0"
+                 max="100"
+                 value="50"
+                 aria-label="Reveal redesigned leaderboard">
+        </div>
+
+        <p class="capture-note">
+          Actual app frames at 1080 × 2400. The “after” frame uses deterministic
+          local preview data so layout and player highlighting can be compared
+          without changing production leaderboard data.
+        </p>
+      </div>
+    </section>
+
+    <section aria-labelledby="decisions-title">
+      <p class="eyebrow">02 // design decisions</p>
+      <h2 id="decisions-title">What changed</h2>
+      <p class="section-intro">
+        The redesign stays borderless while adding enough hierarchy and motion
+        to feel deliberately arcade-styled rather than merely minimal.
+      </p>
+
+      <div class="grid">
+        <article class="card">
+          <span class="mono">Focus without a panel</span>
+          <h3>One soft radial glow</h3>
           <p>
-            The bordered glass panel, podium cards, decorative header, vignette,
-            and scanline treatment were removed.
+            A low-opacity focus glow sits behind the complete list. It improves
+            readability without creating edges, cards, strokes, or row fills.
           </p>
         </article>
-        <article class="principle">
-          <span>02 // EXACT GAME SCENE</span>
-          <h3>Native background retained</h3>
+
+        <article class="card">
+          <span class="mono">Arcade hierarchy</span>
+          <h3>Top three earn emphasis</h3>
           <p>
-            OpenGL continues rendering the animated Mountain Dusk layers. Only
-            the normal menu labels are hidden while rankings are visible.
+            The leading three entries share one yellow achievement color and
+            use progressively stronger type. All remaining entries are off-white.
           </p>
         </article>
-        <article class="principle">
-          <span>03 // MENU LANGUAGE</span>
-          <h3>Simple text hierarchy</h3>
+
+        <article class="card">
+          <span class="mono">Show the player</span>
+          <h3>Glow and entrance motion</h3>
           <p>
-            LEADERBOARD, BACK, period selectors, rank columns, and score rows
-            follow the sparse text-first language of the existing menu.
+            The current player receives a restrained cyan glow and “YOU” label.
+            Rows enter with a short staggered fade and upward slide.
           </p>
         </article>
       </div>
     </section>
 
-    <section>
-      <h2>Rendered comparison</h2>
-      <div class="screens">
-        <figure>
-          <a href="phone-menu.png">
-            <img src="phone-menu.png"
-                 alt="Invaders 1999 main menu with Mountain Dusk background">
-          </a>
-          <figcaption>
-            <strong>Main menu reference</strong>
-            The native scene and visual language the leaderboard now shares.
-          </figcaption>
-        </figure>
+    <section aria-labelledby="plan-title">
+      <p class="eyebrow">03 // implementation plan</p>
+      <h2 id="plan-title">Plan and completion</h2>
+      <p class="section-intro">
+        The work was scoped to presentation only. Ranking, submission,
+        identity, period filters, scrolling, and error handling remain intact.
+      </p>
 
-        <figure>
-          <a href="phone-leaderboard.png">
-            <img src="phone-leaderboard.png"
-                 alt="Transparent menu-style leaderboard on Mountain Dusk background">
-          </a>
-          <figcaption>
-            <strong>Replacement leaderboard · actual emulator frame</strong>
-            The same scene remains fully visible. There is no enclosing panel;
-            rows use low-opacity backgrounds and the local player receives a
-            single cyan outline.
-          </figcaption>
-        </figure>
+      <div class="plan">
+        <article class="step">
+          <span class="step-number">01</span>
+          <div>
+            <h3>Audit neighboring game screens</h3>
+            <p>Use the borderless start/restart screens as the visual baseline.</p>
+          </div>
+          <span class="status mono">Complete</span>
+        </article>
+
+        <article class="step">
+          <span class="step-number">02</span>
+          <div>
+            <h3>Remove repeated surfaces</h3>
+            <p>Delete row backgrounds, the player outline, tab fill, and run-summary outline.</p>
+          </div>
+          <span class="status mono">Complete</span>
+        </article>
+
+        <article class="step">
+          <span class="step-number">03</span>
+          <div>
+            <h3>Reduce each entry to two fields</h3>
+            <p>Keep only player name and score, remove context labels, and tighten the centered content band.</p>
+          </div>
+          <span class="status mono">Complete</span>
+        </article>
+
+        <article class="step">
+          <span class="step-number">04</span>
+          <div>
+            <h3>Add hierarchy, motion, and verify</h3>
+            <p>Style the top three, add the focus glow and entrance sequence, then build, test, and capture.</p>
+          </div>
+          <span class="status mono">Complete</span>
+        </article>
       </div>
     </section>
 
-    <section>
-      <h2>Verification</h2>
+    <section aria-labelledby="verification-title">
+      <p class="eyebrow">04 // verification</p>
+      <h2 id="verification-title">Acceptance checks</h2>
       <div class="checks">
-        <article class="verification">
-          <h3>Native labels do not bleed through</h3>
-          <p>
-            A small JNI visibility flag suppresses the main-menu or game-over
-            text while leaving the parallax renderer active.
-          </p>
+        <article class="check">
+          <h3>No row boxes or lines</h3>
+          <p>All ten entries render directly over the native background.</p>
         </article>
-        <article class="verification">
-          <h3>Readability without a screen-sized overlay</h3>
-          <p>
-            The root fade remains under 37% opacity at its darkest point. Normal
-            rows use approximately 19% opacity.
-          </p>
+
+        <article class="check">
+          <h3>Only name and score remain</h3>
+          <p>Rank, level, and all four column labels are absent from the redesigned list.</p>
         </article>
-        <article class="verification">
-          <h3>Existing behavior preserved</h3>
-          <p>
-            All-time/weekly switching, scrolling, retry, player highlighting,
-            BACK, cached data, and repository refresh remain wired.
-          </p>
+
+        <article class="check">
+          <h3>Color has one meaning</h3>
+          <p>Yellow marks the top three, off-white marks the rest, and cyan identifies selection or the player.</p>
         </article>
-        <article class="verification">
-          <h3>Build and tests passed</h3>
-          <p>
-            <code>./gradlew testDebugUnitTest assembleDebug --no-daemon</code>
-            completed successfully.
-          </p>
+
+        <article class="check">
+          <h3>Automated verification passes</h3>
+          <p><code>testDebugUnitTest</code> and <code>assembleDebug</code> complete successfully.</p>
         </article>
       </div>
     </section>
@@ -327,8 +547,23 @@
 
   <footer>
     <div class="shell">
-      Main menu background // transparent rankings // no dashboard overlay
+      Starship 1999 // borderless leaderboard // July 2026
     </div>
   </footer>
+
+  <script>
+    const range = document.getElementById("compare-range");
+    const afterImage = document.getElementById("after-image");
+    const divider = document.getElementById("divider");
+
+    function updateComparison() {
+      const reveal = 100 - Number(range.value);
+      afterImage.style.clipPath = `inset(0 ${100 - reveal}% 0 0)`;
+      divider.style.left = `${reveal}%`;
+    }
+
+    range.addEventListener("input", updateComparison);
+    updateComparison();
+  </script>
 </body>
 </html>

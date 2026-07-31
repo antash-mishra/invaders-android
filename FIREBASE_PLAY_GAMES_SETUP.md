@@ -63,8 +63,9 @@ projects. Android therefore declares the public Game Server OAuth client as
 `play_games_web_client_id`; `default_web_client_id` remains a fallback for a
 future consolidated configuration. The OAuth client secret remains only in
 Firebase Authentication. If neither client ID is available, the app
-intentionally continues as a guest and labels the leaderboard status `GUEST`;
-it never treats a client-side display name or Player ID as identity proof.
+continues as a guest but keeps scores local; only a server-verified Play Games
+identity can publish to the leaderboard. It never treats a client-side display
+name or Player ID as identity proof.
 
 The app now initializes Play Games at launch and keeps the player on the
 pre-flight authentication screen until Firebase Auth, App Check/callable
