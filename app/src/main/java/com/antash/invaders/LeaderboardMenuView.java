@@ -41,7 +41,6 @@ final class LeaderboardMenuView extends FrameLayout {
     }
 
     private static final int CYAN = Color.rgb(29, 235, 237);
-    private static final int ORANGE = Color.rgb(255, 116, 45);
     private static final int YELLOW = Color.rgb(255, 236, 45);
     private static final int WHITE = Color.rgb(239, 242, 255);
     private static final int MUTED = Color.rgb(165, 174, 205);
@@ -64,7 +63,6 @@ final class LeaderboardMenuView extends FrameLayout {
     private int safeBottomInset;
     private ScoreSubmission completedRun;
     private RunSubmissionState runSubmissionState;
-    private long acceptedBestScore;
     private String submissionError;
     private int loadGeneration;
     private LeaderboardRepository.Period selectedPeriod =
@@ -118,7 +116,6 @@ final class LeaderboardMenuView extends FrameLayout {
     void showCompletedRun(ScoreSubmission submission) {
         completedRun = submission;
         runSubmissionState = RunSubmissionState.PENDING;
-        acceptedBestScore = submission.score;
         submissionError = null;
         selectedPeriod = LeaderboardRepository.Period.ALL_TIME;
         updateTabs();
@@ -130,7 +127,6 @@ final class LeaderboardMenuView extends FrameLayout {
             return;
         }
         runSubmissionState = RunSubmissionState.SUBMITTED;
-        acceptedBestScore = bestScore;
         submissionError = null;
         if (isLeaderboardVisible()) {
             refresh();
@@ -373,7 +369,7 @@ final class LeaderboardMenuView extends FrameLayout {
     }
 
     private void renderSnapshot(LeaderboardSnapshot snapshot) {
-        LinearLayout content = beginContent(snapshot);
+        LinearLayout content = beginContent();
 
         if (snapshot.leaders.isEmpty()) {
             content.addView(buildEmptyState(), new LinearLayout.LayoutParams(
@@ -414,120 +410,13 @@ final class LeaderboardMenuView extends FrameLayout {
     }
 
     private LinearLayout beginContent() {
-        return beginContent(null);
-    }
-
-    private LinearLayout beginContent(LeaderboardSnapshot snapshot) {
         contentFrame.removeAllViews();
 
         LinearLayout content = new LinearLayout(getContext());
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(0, dp(5), 0, 0);
         contentFrame.addView(content, fill());
-        if (completedRun != null) {
-            content.addView(buildCompletedRunSummary(snapshot));
-        }
         return content;
-    }
-
-    private View buildCompletedRunSummary(LeaderboardSnapshot snapshot) {
-        LinearLayout summary = new LinearLayout(getContext());
-        summary.setOrientation(LinearLayout.VERTICAL);
-        summary.setPadding(dp(10), dp(7), dp(10), dp(8));
-
-        LinearLayout heading = new LinearLayout(getContext());
-        heading.setOrientation(LinearLayout.HORIZONTAL);
-        heading.setGravity(Gravity.CENTER_VERTICAL);
-
-        TextView title = text("RUN COMPLETE", 8, WHITE);
-        title.setLetterSpacing(0.1f);
-        heading.addView(title, new LinearLayout.LayoutParams(
-                0,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                1f));
-
-        TextView ranking = text(completedRunStatus(snapshot), 7, runStatusColor());
-        ranking.setGravity(Gravity.END);
-        ranking.setLetterSpacing(0.06f);
-        heading.addView(ranking);
-        summary.addView(heading);
-
-        LinearLayout metrics = new LinearLayout(getContext());
-        metrics.setOrientation(LinearLayout.HORIZONTAL);
-        metrics.setGravity(Gravity.CENTER_VERTICAL);
-        metrics.setPadding(0, dp(6), 0, 0);
-        metrics.addView(
-                buildRunMetric("SCORE", scoreFormat.format(completedRun.score), YELLOW),
-                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.5f));
-        metrics.addView(
-                buildRunMetric("LEVEL", String.valueOf(completedRun.level), CYAN),
-                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.8f));
-        metrics.addView(
-                buildRunMetric("TIME", formatDuration(completedRun.durationMs), WHITE),
-                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        summary.addView(metrics);
-
-        LinearLayout.LayoutParams summaryParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT);
-        summaryParams.setMargins(0, 0, 0, dp(4));
-        summary.setLayoutParams(summaryParams);
-        if (submissionError != null) {
-            summary.setContentDescription(
-                    "Completed run score "
-                            + completedRun.score
-                            + ". Score queued. "
-                            + submissionError);
-        }
-        return summary;
-    }
-
-    private View buildRunMetric(String label, String value, int valueColor) {
-        LinearLayout metric = new LinearLayout(getContext());
-        metric.setOrientation(LinearLayout.VERTICAL);
-
-        TextView metricLabel = text(label, 6, MUTED);
-        metricLabel.setLetterSpacing(0.08f);
-        metric.addView(metricLabel);
-
-        TextView metricValue = text(value, 13, valueColor);
-        metricValue.setSingleLine(true);
-        metric.addView(metricValue);
-        return metric;
-    }
-
-    private String completedRunStatus(LeaderboardSnapshot snapshot) {
-        if (runSubmissionState == RunSubmissionState.QUEUED) {
-            return snapshot != null && snapshot.cached
-                    ? "QUEUED // OFFLINE"
-                    : "SCORE QUEUED";
-        }
-        if (runSubmissionState == RunSubmissionState.SUBMITTED) {
-            if (snapshot != null
-                    && snapshot.currentPlayer != null
-                    && snapshot.currentPlayer.rank > 0) {
-                return "RANK #"
-                        + snapshot.currentPlayer.rank
-                        + " // VERIFIED";
-            }
-            if (acceptedBestScore > completedRun.score) {
-                return "BEST "
-                        + scoreFormat.format(acceptedBestScore)
-                        + " // VERIFIED";
-            }
-            return "RANKING UPDATED";
-        }
-        return "SUBMISSION PENDING";
-    }
-
-    private int runStatusColor() {
-        if (runSubmissionState == RunSubmissionState.QUEUED) {
-            return ORANGE;
-        }
-        if (runSubmissionState == RunSubmissionState.SUBMITTED) {
-            return YELLOW;
-        }
-        return CYAN;
     }
 
     private String completedRunError(String message) {
@@ -541,13 +430,6 @@ final class LeaderboardMenuView extends FrameLayout {
                 + "SUBMISSION STILL IN PROGRESS\n\n"
                 + message
                 + "\n\nTAP TO RETRY";
-    }
-
-    private static String formatDuration(long durationMs) {
-        long totalSeconds = Math.max(0L, durationMs / 1000L);
-        long minutes = totalSeconds / 60L;
-        long seconds = totalSeconds % 60L;
-        return String.format(Locale.US, "%02d:%02d", minutes, seconds);
     }
 
     private View buildEmptyState() {
@@ -577,12 +459,7 @@ final class LeaderboardMenuView extends FrameLayout {
         row.setLayoutParams(params);
         row.setContentDescription(
                 (highlighted ? "Your position. " : "")
-                        + "Rank "
-                        + entry.rank
-                        + ", "
                         + entry.playerName
-                        + ", level "
-                        + entry.level
                         + ", score "
                         + entry.score);
         return row;
