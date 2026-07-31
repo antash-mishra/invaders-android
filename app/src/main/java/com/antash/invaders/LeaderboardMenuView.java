@@ -16,11 +16,9 @@ import android.view.WindowInsets;
 import android.view.animation.DecelerateInterpolator;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
 import android.widget.TextView;
 
 import java.text.NumberFormat;
-import java.util.List;
 import java.util.Locale;
 
 /**
@@ -41,15 +39,13 @@ final class LeaderboardMenuView extends FrameLayout {
     }
 
     private static final int CYAN = Color.rgb(29, 235, 237);
-    private static final int YELLOW = Color.rgb(255, 236, 45);
     private static final int WHITE = Color.rgb(239, 242, 255);
     private static final int MUTED = Color.rgb(165, 174, 205);
     private static final int DANGER = Color.rgb(255, 86, 101);
 
     private final LeaderboardRepository repository;
     private final Host host;
-    private final Typeface menuTypeface =
-            Typeface.create(Typeface.MONOSPACE, Typeface.BOLD);
+    private final Typeface menuTypeface;
     private final NumberFormat scoreFormat =
             NumberFormat.getIntegerInstance(Locale.US);
     private final float density;
@@ -75,6 +71,7 @@ final class LeaderboardMenuView extends FrameLayout {
         super(context);
         this.repository = repository;
         this.host = host;
+        menuTypeface = loadMenuTypeface(context);
 
         density = getResources().getDisplayMetrics().density;
         float widthDp = getResources().getDisplayMetrics().widthPixels / density;
@@ -255,12 +252,12 @@ final class LeaderboardMenuView extends FrameLayout {
         title.setOrientation(LinearLayout.VERTICAL);
         title.setGravity(Gravity.CENTER);
 
-        TextView game = text("STARSHIP 1999", 7, WHITE);
+        TextView game = text("STARSHIP 1999", 9, WHITE);
         game.setGravity(Gravity.CENTER);
         game.setLetterSpacing(0.08f);
         title.addView(game);
 
-        TextView heading = text("LEADERBOARD", 20, CYAN);
+        TextView heading = text("LEADERBOARD", 23, CYAN);
         heading.setGravity(Gravity.CENTER);
         heading.setLetterSpacing(0.07f);
         title.addView(heading);
@@ -271,7 +268,7 @@ final class LeaderboardMenuView extends FrameLayout {
                 Gravity.CENTER);
         bar.addView(title, titleParams);
 
-        TextView back = text("BACK", 9, WHITE);
+        TextView back = text("BACK", 11, WHITE);
         back.setGravity(Gravity.CENTER);
         back.setLetterSpacing(0.08f);
         back.setPadding(dp(8), 0, dp(2), 0);
@@ -285,7 +282,7 @@ final class LeaderboardMenuView extends FrameLayout {
 
         bar.setLayoutParams(new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(70)));
+                dp(78)));
         return bar;
     }
 
@@ -293,19 +290,19 @@ final class LeaderboardMenuView extends FrameLayout {
         LinearLayout tabs = new LinearLayout(getContext());
         tabs.setOrientation(LinearLayout.HORIZONTAL);
         tabs.setGravity(Gravity.CENTER);
-        tabs.setPadding(dp(54), 0, dp(54), dp(5));
+        tabs.setPadding(dp(54), 0, dp(54), dp(7));
 
         allTimeTab = tab("ALL TIME", LeaderboardRepository.Period.ALL_TIME);
         weeklyTab = tab("THIS WEEK", LeaderboardRepository.Period.THIS_WEEK);
 
-        tabs.addView(allTimeTab, new LinearLayout.LayoutParams(0, dp(31), 1f));
-        tabs.addView(weeklyTab, new LinearLayout.LayoutParams(0, dp(31), 1f));
+        tabs.addView(allTimeTab, new LinearLayout.LayoutParams(0, dp(38), 1f));
+        tabs.addView(weeklyTab, new LinearLayout.LayoutParams(0, dp(38), 1f));
         updateTabs();
         return tabs;
     }
 
     private TextView tab(String label, LeaderboardRepository.Period period) {
-        TextView tab = text(label, 9, MUTED);
+        TextView tab = text(label, 11, MUTED);
         tab.setGravity(Gravity.CENTER);
         tab.setLetterSpacing(0.1f);
         tab.setOnClickListener(view -> {
@@ -340,7 +337,7 @@ final class LeaderboardMenuView extends FrameLayout {
                 completedRun == null
                         ? "LOADING RANKINGS..."
                         : "RANKING YOUR RUN...",
-                11,
+                14,
                 CYAN);
         loading.setGravity(Gravity.CENTER);
         loading.setLetterSpacing(0.08f);
@@ -357,7 +354,7 @@ final class LeaderboardMenuView extends FrameLayout {
                 completedRun == null
                         ? "CONNECTION LOST\n\n" + message + "\n\nTAP TO RETRY"
                         : completedRunError(message),
-                11,
+                14,
                 DANGER);
         error.setGravity(Gravity.CENTER);
         error.setLetterSpacing(0.05f);
@@ -377,32 +374,23 @@ final class LeaderboardMenuView extends FrameLayout {
                     0,
                     1f));
         } else {
-            ScrollView scroll = new ScrollView(getContext());
-            scroll.setFillViewport(true);
-            scroll.setVerticalScrollBarEnabled(false);
-            scroll.setBackground(focusGlow());
-
             LinearLayout rows = new LinearLayout(getContext());
             rows.setOrientation(LinearLayout.VERTICAL);
-            rows.setPadding(0, dp(10), 0, 0);
-            for (int index = 0; index < snapshot.leaders.size(); index++) {
+            rows.setGravity(Gravity.CENTER_VERTICAL);
+            rows.setBackground(focusGlow());
+            int visibleCount = Math.min(5, snapshot.leaders.size());
+            for (int index = 0; index < visibleCount; index++) {
                 View row = buildRow(snapshot.leaders.get(index), false);
                 prepareRowEntrance(row, index);
                 rows.addView(row);
             }
-            scroll.addView(rows);
-            content.addView(scroll, new LinearLayout.LayoutParams(
+            content.addView(rows, new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     0,
                     1f));
         }
 
-        if (snapshot.currentPlayer != null
-                && !containsCurrentPlayer(snapshot.leaders)) {
-            content.addView(buildPinnedPlayer(snapshot.currentPlayer));
-        }
-
-        TextView footer = text("TAP BACK TO RETURN", 6, Color.argb(180, 239, 242, 255));
+        TextView footer = text("TAP BACK TO RETURN", 8, Color.argb(180, 239, 242, 255));
         footer.setGravity(Gravity.CENTER);
         footer.setLetterSpacing(0.12f);
         footer.setPadding(0, dp(6), 0, 0);
@@ -416,7 +404,42 @@ final class LeaderboardMenuView extends FrameLayout {
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(0, dp(5), 0, 0);
         contentFrame.addView(content, fill());
+        if (completedRun != null) {
+            content.addView(buildCompletedRunScore());
+        }
         return content;
+    }
+
+    private View buildCompletedRunScore() {
+        LinearLayout scoreStrip = new LinearLayout(getContext());
+        scoreStrip.setOrientation(LinearLayout.HORIZONTAL);
+        scoreStrip.setGravity(Gravity.CENTER_VERTICAL);
+        scoreStrip.setPadding(dp(16), 0, dp(16), 0);
+        scoreStrip.setBackground(completedRunGlow());
+
+        TextView label = text("THIS RUN", 11, MUTED);
+        label.setGravity(Gravity.CENTER_VERTICAL);
+        label.setLetterSpacing(0.1f);
+        scoreStrip.addView(label, new LinearLayout.LayoutParams(
+                0,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                1f));
+
+        TextView score = text(scoreFormat.format(completedRun.score), 19, WHITE);
+        score.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
+        score.setLetterSpacing(-0.02f);
+        score.setShadowLayer(dp(2), 0f, 0f, Color.argb(145, 239, 242, 255));
+        scoreStrip.addView(score, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(56));
+        params.setMargins(dp(62), dp(1), dp(62), dp(7));
+        scoreStrip.setLayoutParams(params);
+        scoreStrip.setContentDescription("Current run score " + completedRun.score);
+        return scoreStrip;
     }
 
     private String completedRunError(String message) {
@@ -435,8 +458,8 @@ final class LeaderboardMenuView extends FrameLayout {
     private View buildEmptyState() {
         TextView empty = text(
                 "NO SCORES YET\n\nFINISH A RUN TO TAKE FIRST PLACE",
-                11,
-                YELLOW);
+                14,
+                WHITE);
         empty.setGravity(Gravity.CENTER);
         empty.setLetterSpacing(0.05f);
         return empty;
@@ -447,15 +470,15 @@ final class LeaderboardMenuView extends FrameLayout {
 
         LinearLayout row = rowContainer();
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(88), dp(4), dp(88), dp(4));
+        row.setPadding(dp(52), dp(6), dp(52), dp(6));
 
         addPlayerCell(row, entry, 2.1f);
         addScoreCell(row, entry, scoreFormat.format(entry.score), 1f);
 
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                entry.rank <= 3 || highlighted ? dp(48) : dp(41));
-        params.setMargins(0, dp(1), 0, dp(1));
+                entry.rank <= 3 || highlighted ? dp(60) : dp(54));
+        params.setMargins(0, dp(2), 0, dp(2));
         row.setLayoutParams(params);
         row.setContentDescription(
                 (highlighted ? "Your position. " : "")
@@ -477,27 +500,6 @@ final class LeaderboardMenuView extends FrameLayout {
                 .start();
     }
 
-    private View buildPinnedPlayer(LeaderboardEntry player) {
-        LinearLayout block = new LinearLayout(getContext());
-        block.setOrientation(LinearLayout.VERTICAL);
-        block.setPadding(0, dp(5), 0, 0);
-        block.addView(buildRow(player, true));
-        return block;
-    }
-
-    private static boolean containsCurrentPlayer(List<LeaderboardEntry> leaders) {
-        for (LeaderboardEntry entry : leaders) {
-            if (entry.currentPlayer) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private int rankColor(int rank) {
-        return rank <= 3 ? YELLOW : WHITE;
-    }
-
     private void addPlayerCell(
             LinearLayout row,
             LeaderboardEntry entry,
@@ -509,7 +511,7 @@ final class LeaderboardMenuView extends FrameLayout {
         TextView playerName = text(
                 entry.playerName,
                 playerTextSize(entry.rank),
-                rankColor(entry.rank));
+                WHITE);
         playerName.setGravity(Gravity.CENTER_VERTICAL);
         playerName.setSingleLine(true);
         playerName.setEllipsize(TextUtils.TruncateAt.END);
@@ -522,7 +524,7 @@ final class LeaderboardMenuView extends FrameLayout {
                 1f));
 
         if (entry.currentPlayer) {
-            TextView you = text("YOU", 6, CYAN);
+            TextView you = text("YOU", 8, CYAN);
             you.setGravity(Gravity.CENTER);
             you.setPadding(dp(4), 0, 0, 0);
             identity.addView(you);
@@ -536,25 +538,25 @@ final class LeaderboardMenuView extends FrameLayout {
 
     private int playerTextSize(int rank) {
         if (rank == 1) {
-            return 11;
+            return 17;
         }
         if (rank <= 3) {
-            return 10;
+            return 16;
         }
-        return 9;
+        return 15;
     }
 
     private int scoreTextSize(int rank) {
         if (rank == 1) {
-            return 12;
+            return 18;
         }
         if (rank == 2) {
-            return 11;
+            return 17;
         }
         if (rank == 3) {
-            return 10;
+            return 16;
         }
-        return 9;
+        return 15;
     }
 
     private void addScoreCell(
@@ -562,8 +564,7 @@ final class LeaderboardMenuView extends FrameLayout {
             LeaderboardEntry entry,
             String value,
             float weight) {
-        int color = rankColor(entry.rank);
-        TextView score = text(value, scoreTextSize(entry.rank), color);
+        TextView score = text(value, scoreTextSize(entry.rank), WHITE);
         score.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
         score.setSingleLine(true);
         score.setLetterSpacing(-0.02f);
@@ -597,8 +598,20 @@ final class LeaderboardMenuView extends FrameLayout {
         text.setTypeface(menuTypeface);
         text.setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp * uiScale);
         text.setIncludeFontPadding(false);
+        text.getPaint().setAntiAlias(false);
+        text.getPaint().setSubpixelText(false);
         text.setShadowLayer(dp(1), 0f, dp(1), Color.argb(220, 5, 6, 22));
         return text;
+    }
+
+    private static Typeface loadMenuTypeface(Context context) {
+        try {
+            return Typeface.createFromAsset(
+                    context.getAssets(),
+                    "fonts/Tiny5-Regular.ttf");
+        } catch (RuntimeException ignored) {
+            return Typeface.create(Typeface.MONOSPACE, Typeface.NORMAL);
+        }
     }
 
     private GradientDrawable verticalGradient(int[] colors) {
@@ -617,6 +630,18 @@ final class LeaderboardMenuView extends FrameLayout {
                 Color.argb(30, 5, 6, 22),
                 Color.TRANSPARENT
         });
+        return glow;
+    }
+
+    private GradientDrawable completedRunGlow() {
+        GradientDrawable glow = new GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{
+                        Color.argb(22, 29, 235, 237),
+                        Color.argb(62, 5, 6, 22),
+                        Color.argb(22, 29, 235, 237)
+                });
+        glow.setCornerRadius(dp(12));
         return glow;
     }
 

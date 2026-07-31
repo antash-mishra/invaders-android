@@ -2,12 +2,18 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 const PROJECT_ID = "demo-invaders";
+const AUTH_HOST =
+  process.env.FIREBASE_AUTH_EMULATOR_HOST ?? "127.0.0.1:9099";
+const FUNCTIONS_HOST =
+  process.env.FUNCTIONS_EMULATOR_HOST ?? "127.0.0.1:5001";
+const FIRESTORE_HOST =
+  process.env.FIRESTORE_EMULATOR_HOST ?? "127.0.0.1:8080";
 const AUTH_URL =
-  "http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1";
+  `http://${AUTH_HOST}/identitytoolkit.googleapis.com/v1`;
 const FUNCTIONS_URL =
-  `http://127.0.0.1:5001/${PROJECT_ID}/asia-south1`;
+  `http://${FUNCTIONS_HOST}/${PROJECT_ID}/asia-south1`;
 const FIRESTORE_URL =
-  `http://127.0.0.1:8080/v1/projects/${PROJECT_ID}` +
+  `http://${FIRESTORE_HOST}/v1/projects/${PROJECT_ID}` +
   "/databases/(default)/documents";
 
 interface CallableResponse<T> {
@@ -22,6 +28,7 @@ interface CallableResponse<T> {
 test("Firebase emulators enforce the complete leaderboard contract", async () => {
   const pilotOne = await registerAnonymous();
   const pilotTwo = await registerAnonymous();
+  const scorePilot = await registerPlayGames("score-player-001");
 
   const unauthenticated = await callFunction<unknown>(
     "getLeaderboard",
@@ -42,7 +49,7 @@ test("Firebase emulators enforce the complete leaderboard contract", async () =>
     await callResult<{playerName: string}>(
       "setPlayerName",
       {playerName: "Nova 99"},
-      pilotTwo,
+      scorePilot,
     ),
     {playerName: "Nova 99"},
   );
@@ -81,10 +88,17 @@ test("Firebase emulators enforce the complete leaderboard contract", async () =>
     durationMs: 442_000,
     appVersion: "1.0-test",
   };
-  const accepted = await callResult<ScoreResult>(
+  const anonymousSubmission = await callFunction<ScoreResult>(
     "submitScore",
     run,
     pilotOne,
+  );
+  assert.equal(anonymousSubmission.error?.status, "PERMISSION_DENIED");
+
+  const accepted = await callResult<ScoreResult>(
+    "submitScore",
+    run,
+    scorePilot,
   );
   assert.equal(accepted.duplicate, false);
   assert.equal(accepted.improved, true);
@@ -93,7 +107,7 @@ test("Firebase emulators enforce the complete leaderboard contract", async () =>
   const duplicate = await callResult<ScoreResult>(
     "submitScore",
     run,
-    pilotOne,
+    scorePilot,
   );
   assert.equal(duplicate.duplicate, true);
   assert.equal(duplicate.acceptedBestScore, 98_240);
@@ -106,29 +120,26 @@ test("Firebase emulators enforce the complete leaderboard contract", async () =>
       score: 1_000,
       level: 2,
     },
-    pilotOne,
+    scorePilot,
   );
   assert.equal(lowerScore.improved, false);
   assert.equal(lowerScore.acceptedBestScore, 98_240);
 
-  await callResult<ScoreResult>("submitScore", run, pilotTwo);
   const leaderboard = await callResult<LeaderboardResult>(
     "getLeaderboard",
     {period: "all_time", limit: 10},
-    pilotOne,
+    scorePilot,
   );
-  assert.equal(leaderboard.entries.length, 2);
-  // Equal score and level are ordered by the earlier server timestamp.
+  assert.equal(leaderboard.entries.length, 1);
   assert.equal(leaderboard.entries[0]?.playerName, "Nova 99");
   assert.equal(leaderboard.entries[0]?.rank, 1);
-  assert.equal(leaderboard.entries[1]?.rank, 1);
   assert.equal(leaderboard.player?.playerName, "Nova 99");
   assert.equal(leaderboard.player?.rank, 1);
 
   const weekly = await callResult<LeaderboardResult>(
     "getLeaderboard",
     {period: "this_week"},
-    pilotOne,
+    scorePilot,
   );
   assert.match(weekly.weekId ?? "", /^\d{4}-W\d{2}$/);
   assert.equal(weekly.player?.bestScore, 98_240);
@@ -139,7 +150,7 @@ test("Firebase emulators enforce the complete leaderboard contract", async () =>
   }>(
     "getPlayerRank",
     {period: "all_time"},
-    pilotOne,
+    scorePilot,
   );
   assert.equal(playerRank.rank, 1);
   assert.equal(playerRank.entry.playerName, "Nova 99");
@@ -153,7 +164,7 @@ test("Firebase emulators enforce the complete leaderboard contract", async () =>
         score: runNumber * 10,
         level: 1,
       },
-      pilotOne,
+      scorePilot,
     );
   }
   const rateLimited = await callFunction<ScoreResult>(
@@ -164,7 +175,7 @@ test("Firebase emulators enforce the complete leaderboard contract", async () =>
       score: 70,
       level: 1,
     },
-    pilotOne,
+    scorePilot,
   );
   assert.equal(rateLimited.error?.status, "RESOURCE_EXHAUSTED");
 
@@ -180,15 +191,12 @@ test("Firebase emulators enforce the complete leaderboard contract", async () =>
     {playerName: "Stable Merge"},
     migrationTarget,
   );
-  await callResult<ScoreResult>(
-    "submitScore",
-    {
-      ...run,
-      runId: "migration-source-run-01",
-      score: 500_000,
-      level: 9,
-    },
+  await seedLegacyScore(
     migrationSource,
+    "Guest Merge",
+    500_000,
+    9,
+    "migration-source-run-01",
   );
   await callResult<ScoreResult>(
     "submitScore",
@@ -318,6 +326,68 @@ async function registerPlayGames(playerId: string): Promise<string> {
   assert.equal(response.ok, true, JSON.stringify(body));
   assert.ok(body.idToken);
   return body.idToken;
+}
+
+async function seedLegacyScore(
+  token: string,
+  playerName: string,
+  bestScore: number,
+  highestLevel: number,
+  runId: string,
+): Promise<void> {
+  const uid = tokenUid(token);
+  const fields = {
+    uid: {stringValue: uid},
+    playerName: {stringValue: playerName},
+    bestScore: {integerValue: String(bestScore)},
+    highestLevel: {integerValue: String(highestLevel)},
+    runId: {stringValue: runId},
+    appVersion: {stringValue: "legacy-test"},
+    updatedAt: {timestampValue: new Date().toISOString()},
+  };
+  await adminWrite(`leaderboards_all_time/${uid}`, fields);
+  await adminWrite(
+    `leaderboards_weekly/${currentIsoWeekId()}/entries/${uid}`,
+    fields,
+  );
+}
+
+async function adminWrite(
+  documentPath: string,
+  fields: Record<string, unknown>,
+): Promise<void> {
+  const response = await fetch(`${FIRESTORE_URL}/${documentPath}`, {
+    method: "PATCH",
+    headers: {
+      authorization: "Bearer owner",
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({fields}),
+  });
+  const body = await response.text();
+  assert.equal(response.ok, true, body);
+}
+
+function tokenUid(token: string): string {
+  const payload = token.split(".")[1];
+  assert.ok(payload);
+  const claims = JSON.parse(
+    Buffer.from(payload, "base64url").toString("utf8"),
+  ) as {sub?: string};
+  assert.ok(claims.sub);
+  return claims.sub;
+}
+
+function currentIsoWeekId(): string {
+  const utc = new Date();
+  utc.setUTCHours(0, 0, 0, 0);
+  const day = utc.getUTCDay() || 7;
+  utc.setUTCDate(utc.getUTCDate() + 4 - day);
+  const yearStart = new Date(Date.UTC(utc.getUTCFullYear(), 0, 1));
+  const week = Math.ceil(
+    ((utc.getTime() - yearStart.getTime()) / 86_400_000 + 1) / 7,
+  );
+  return `${utc.getUTCFullYear()}-W${String(week).padStart(2, "0")}`;
 }
 
 async function callResult<T>(

@@ -3,7 +3,8 @@
 This directory contains the trusted leaderboard service for:
 
 - stable Firebase identities linked to verified Play Games credentials;
-- non-blocking guest fallback with explicit guest status;
+- non-blocking guest play with local-only scores;
+- server-enforced Play Games identity for published rankings;
 - trusted, idempotent anonymous-to-established account migration;
 - idempotent score submissions;
 - all-time and ISO-week rankings;

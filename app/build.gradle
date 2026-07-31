@@ -20,7 +20,7 @@ android {
         // Current Firebase App Check releases require Android 6.0 or newer.
         minSdk 23
         targetSdk 36
-        versionCode 20
+        versionCode 24
         versionName "1.2"
         buildConfigField "boolean", "FIREBASE_CONFIGURED", hasFirebaseConfig.toString()
         buildConfigField "boolean", "FIREBASE_USE_EMULATORS", useFirebaseEmulators.toString()
