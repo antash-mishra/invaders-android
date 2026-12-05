@@ -1,5 +1,5 @@
 import {initializeApp} from "firebase-admin/app";
-import {randomUUID} from "node:crypto";
+import {randomUUID, timingSafeEqual} from "node:crypto";
 import {
   DocumentData,
   DocumentReference,
@@ -15,6 +15,7 @@ import {
   CallableRequest,
   HttpsError,
   onCall,
+  onRequest,
 } from "firebase-functions/v2/https";
 
 import {
@@ -648,3 +649,116 @@ function serializeEntry(data: DocumentData, rank: number): LeaderboardEntry {
     updatedAt: updatedAt?.toMillis() ?? 0,
   };
 }
+
+function bearerMatches(authHeader: string | undefined, expected: string): boolean {
+  if (!authHeader || !expected) return false;
+  const match = authHeader.match(/^Bearer\s+(\S+)$/i);
+  if (!match || !match[1]) return false;
+  const left = Buffer.from(match[1]);
+  const right = Buffer.from(expected);
+  if (left.length !== right.length) return false;
+  return timingSafeEqual(left, right);
+}
+
+/**
+ * Read-only operational metrics endpoint for Corroded Ops (Phase 2).
+ * Authenticated by `OPS_METRICS_TOKEN` secret; returns aggregate counts only (zero PII).
+ */
+export const opsMetrics = onRequest(
+  {
+    invoker: "public",
+    secrets: ["OPS_METRICS_TOKEN"],
+  },
+  async (req, res) => {
+    if (req.method !== "GET") {
+      res.status(405).json({error: "Method not allowed"});
+      return;
+    }
+
+    const expected = (process.env.OPS_METRICS_TOKEN ?? "").trim();
+    if (!bearerMatches(req.header("authorization"), expected)) {
+      res.status(401).json({error: "Unauthorized"});
+      return;
+    }
+
+    const nowMs = Date.now();
+    const since24h = Timestamp.fromMillis(nowMs - 24 * 60 * 60 * 1000);
+    const since7d = Timestamp.fromMillis(nowMs - 7 * 24 * 60 * 60 * 1000);
+    const since30d = Timestamp.fromMillis(nowMs - 30 * 24 * 60 * 60 * 1000);
+    const weekId = isoWeekId(new Date(nowMs));
+
+    const [
+      totalPlayersAgg,
+      newPlayers24hAgg,
+      active24hAgg,
+      active7dAgg,
+      active30dAgg,
+      allTimeCountAgg,
+      weeklySnap,
+    ] = await Promise.all([
+      db.collection("players").count().get(),
+      db.collection("players").where("createdAt", ">=", since24h).count().get(),
+      db.collection("leaderboards_all_time").where("updatedAt", ">=", since24h).count().get(),
+      db.collection("leaderboards_all_time").where("updatedAt", ">=", since7d).count().get(),
+      db.collection("leaderboards_all_time").where("updatedAt", ">=", since30d).count().get(),
+      db.collection("leaderboards_all_time").count().get(),
+      db.collection("leaderboards_weekly")
+        .doc(weekId)
+        .collection("entries")
+        .orderBy("bestScore", "desc")
+        .limit(50)
+        .get(),
+    ]);
+
+    let weeklyTopScore: number | null = null;
+    let weeklyHighestLevel: number | null = null;
+    let weeklyActive24h = 0;
+
+    for (const doc of weeklySnap.docs) {
+      const score = doc.get("bestScore") as number | undefined;
+      const level = doc.get("highestLevel") as number | undefined;
+      const updatedAt = doc.get("updatedAt") as Timestamp | undefined;
+      if (typeof score === "number" && (weeklyTopScore === null || score > weeklyTopScore)) {
+        weeklyTopScore = score;
+      }
+      if (typeof level === "number" && (weeklyHighestLevel === null || level > weeklyHighestLevel)) {
+        weeklyHighestLevel = level;
+      }
+      if (updatedAt && updatedAt.toMillis() >= since24h.toMillis()) {
+        weeklyActive24h++;
+      }
+    }
+
+    const dau = Math.max(active24hAgg.data().count, weeklyActive24h);
+    const wau = Math.max(active7dAgg.data().count, weeklySnap.size);
+
+    res.status(200).json({
+      appId: "invaders",
+      generatedAt: new Date(nowMs).toISOString(),
+      windowHours: 24,
+      health: {
+        ok: true,
+        dbOk: true,
+      },
+      byPlatform: {
+        android: {
+          dau,
+          wau,
+          mau: active30dAgg.data().count,
+          newUsers: newPlayers24hAgg.data().count,
+          coreActions: weeklyActive24h,
+          coreActionLabel: "leaderboard_runs_24h",
+        },
+      },
+      issues: [],
+      custom: {
+        weekId,
+        totalPlayers: totalPlayersAgg.data().count,
+        allTimeRankedPlayers: allTimeCountAgg.data().count,
+        weeklyRankedPlayers: weeklySnap.size,
+        weeklyTopScore,
+        weeklyHighestLevel,
+      },
+    });
+  },
+);
