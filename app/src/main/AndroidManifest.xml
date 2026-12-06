@@ -38,6 +38,12 @@
         <meta-data
             android:name="com.google.android.gms.games.APP_ID"
             android:value="@string/gps_app_id" />
+        <meta-data
+            android:name="io.sentry.dsn"
+            android:value="https://1ba49a5d15cb6d01ea2e98006621d41e@o4512550811009024.ingest.de.sentry.io/4512550910754896" />
+        <meta-data android:name="io.sentry.send-default-pii" android:value="false" />
+        <meta-data android:name="io.sentry.traces.sample-rate" android:value="0.1" />
+        <meta-data android:name="io.sentry.anr.enable" android:value="true" />
     </application>
 
 </manifest>

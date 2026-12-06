@@ -114,7 +114,10 @@ dependencies {
     debugImplementation libs.firebase.appcheck.debug
     deviceTestImplementation libs.firebase.appcheck.debug
     releaseImplementation libs.firebase.appcheck.playintegrity
-    
+
+    // Crash & ANR reporting (includes NDK C++17/OpenGL ES native crash capture)
+    implementation 'io.sentry:sentry-android:8.14.0'
+
     testImplementation libs.junit
     androidTestImplementation libs.ext.junit
     androidTestImplementation libs.espresso.core
